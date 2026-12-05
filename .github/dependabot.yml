@@ -13,6 +13,25 @@ updates:
       # supports them; bundling one into the group breaks `npm ci`.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: npm
+    directory: /tools/betty-sim
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /tools/smart-turn
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /tools/smart-turn
+    schedule:
+      interval: weekly
+    ignore:
+      # requirements.txt pins an onnxruntime with no wheel for Python 3.13+,
+      # and no CI builds this image to catch a bad bump.
+      - dependency-name: python
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
   - package-ecosystem: github-actions
     directory: /
     schedule:

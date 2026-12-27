@@ -1,0 +1,37 @@
+name: Feature request
+description: Suggest something quorum should do, or do differently.
+labels: ["kind/feature"]
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case
+      description: What are you trying to do, and what stops you today? Please leave out meeting audio, transcripts and tokens.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What you would like quorum to do. A rough idea is fine.
+  - type: dropdown
+    id: contract
+    attributes:
+      label: Does this change docs/contract.md?
+      description: Tools, events and the hive API are fixed in [docs/contract.md](https://github.com/hivecommons/quorum/blob/main/docs/contract.md), which other projects build against. A change to any of them updates that file in the same pull request.
+      options:
+        - "Yes: it adds or changes a tool, an event or the hive API"
+        - "No: the contract stays as it is"
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: contract-details
+    attributes:
+      label: Contract details
+      description: If yes, which tools, events or routes would be added or changed?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you use now, or other approaches you thought about.

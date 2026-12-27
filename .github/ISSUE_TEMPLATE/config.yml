@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/hivecommons/quorum/blob/main/SECURITY.md
+    about: Please do not open a public issue. SECURITY.md says how to report it privately by email.
+  - name: Propose a project to join Hive Commons
+    url: https://github.com/hivecommons/.github/issues/new?template=join-hive-commons.yml
+    about: Bring an open source project into the Hive Commons family, using the organization's form.

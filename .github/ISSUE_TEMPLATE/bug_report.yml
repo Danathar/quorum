@@ -1,0 +1,75 @@
+name: Bug report
+description: Something in quorum does not work as documented.
+labels: ["kind/bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not attach meeting audio, transcripts or tokens.** Issues are public: redact them from logs and screenshots, along with meeting links and participant names.
+
+        Found a security vulnerability? Do not report it here. Follow [SECURITY.md](https://github.com/hivecommons/quorum/blob/main/SECURITY.md) instead.
+  - type: input
+    id: version
+    attributes:
+      label: Quorum version
+      description: The output of `node quorum.mjs version`, or the commit if you run from source.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      description: Where the meeting was. Select every platform the bug affects.
+      multiple: true
+      options:
+        - Google Meet
+        - Microsoft Teams
+        - Zoom
+        - Discord
+        - Companion
+        - Not specific to a platform
+    validations:
+      required: true
+  - type: dropdown
+    id: vexa
+    attributes:
+      label: Vexa deployment
+      description: Which Vexa `QUORUM_VEXA_URL` points at. Some tools need the fork; see [docs/vexa-compatibility.md](https://github.com/hivecommons/quorum/blob/main/docs/vexa-compatibility.md).
+      options:
+        - Upstream (Vexa-ai/vexa)
+        - Fork (hivecommons/vexa)
+        - None (Discord or companion only)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The tool calls or commands you ran, in order, and any `QUORUM_*` settings that matter (without secrets).
+      placeholder: |
+        1. Start `node quorum.mjs serve` with ...
+        2. Call `meeting.join` with ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: Expected and actual behaviour
+      description: What you expected to happen, and what happened instead. Include the error `code` and `message` if a tool returned one.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant quorum log lines. Remove tokens, transcript text, meeting links and participant names first.
+      render: text
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Before you submit
+      options:
+        - label: This report contains no meeting audio, transcripts or tokens.
+          required: true

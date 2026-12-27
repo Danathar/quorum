@@ -1,0 +1,1 @@
+The README and the release-rollback runbook now say that release v0.7.5 ignores `QUORUM_EGRESS_PROXY` (its outbound connections are direct) and `QUORUM_DISCORD_COMMAND_NAME`; the README also names `QUORUM_TRANSCRIBE_MODEL` and `QUORUM_TTS_MODEL` (#396).

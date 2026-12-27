@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import WebSocket from "ws";
+import { WebSocket } from "../egress/ws.js";
 import type { Logger } from "../log.js";
 import type { Metrics } from "../metrics.js";
 

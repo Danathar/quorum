@@ -403,6 +403,8 @@ Logs: `discord login failed; Discord tools answer platform_unavailable`,
 `discord: gateway down past the grace period; reporting disconnected`,
 `discord: gateway connection re-established`,
 `discord: voice connection stalled; rejoining the channel`,
+`discord: voice connection error` (its `error` field has the cause, such as a
+voice server or an egress proxy refusing the connection),
 `discord: meeting failed, the audio connection was lost`,
 `discord: dropping undecodable packets; speech is being lost` (at most one line
 per speaker per minute), `discord: RNNoise failed; this stream falls back to

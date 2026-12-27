@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { addSecret } from "./log.js";
 import { QuorumError } from "./errors.js";
+import type { EgressProxy } from "./egress/tunnel.js";
 import { DEFAULT_ZOOM_HOSTED_DOMAINS, parseHostedZoomList } from "./urls.js";
 
 /**
@@ -233,6 +234,10 @@ export interface Config {
    * Prometheus exposition, logging a warn line when one trips (QUORUM_METRICS_WATCH_S; 0 off).
    */
   metricsWatchS: number;
+  /** The proxy outbound connections go through (QUORUM_EGRESS_PROXY; #378). Undefined: none. */
+  egressProxy: EgressProxy | undefined;
+  /** The NO_PROXY list of destinations reached directly although egressProxy is set. */
+  noProxy: string;
   logLevel: string | undefined;
 }
 
@@ -362,6 +367,39 @@ function joinNotice(env: Env): string | undefined {
   }
   const v = raw.trim();
   return NOTICE_OFF.has(v.toLowerCase()) ? undefined : v;
+}
+
+const EGRESS_DEFAULT_PORTS = { http: 80, socks5: 1080 } as const;
+
+/**
+ * QUORUM_EGRESS_PROXY and NO_PROXY. The messages never repeat the value: someone may have put a
+ * password in it, which is refused because secrets only ever reach quorum in files.
+ */
+export function loadEgress(env: Env): Pick<Config, "egressProxy" | "noProxy"> {
+  const noProxy = optional(env, "NO_PROXY") ?? optional(env, "no_proxy") ?? "";
+  const raw = optional(env, "QUORUM_EGRESS_PROXY");
+  if (raw === undefined) {
+    return { egressProxy: undefined, noProxy };
+  }
+  const url = URL.canParse(raw) ? new URL(raw) : undefined;
+  const protocol = url?.protocol.slice(0, -1);
+  if (!url?.hostname || (protocol !== "http" && protocol !== "socks5")) {
+    throw new Error("QUORUM_EGRESS_PROXY must be http://host:port or socks5://host:port");
+  }
+  if (url.username || url.password) {
+    throw new Error("QUORUM_EGRESS_PROXY must not carry credentials");
+  }
+  if (!["", "/"].includes(url.pathname) || url.search || url.hash) {
+    throw new Error("QUORUM_EGRESS_PROXY must not carry a path, query or fragment");
+  }
+  return {
+    egressProxy: {
+      protocol,
+      host: url.hostname.replace(/^\[(.*)\]$/, "$1"),
+      port: Number(url.port) || EGRESS_DEFAULT_PORTS[protocol],
+    },
+    noProxy,
+  };
 }
 
 export function loadConfig(env: Env = process.env): Config {
@@ -553,6 +591,7 @@ export function loadConfig(env: Env = process.env): Config {
     ),
     maxMeetings: positiveInt(env, "QUORUM_MAX_MEETINGS", DEFAULTS.maxMeetings),
     metricsWatchS: nonNegativeInt(env, "QUORUM_METRICS_WATCH_S", DEFAULTS.metricsWatchS),
+    ...loadEgress(env),
     logLevel: optional(env, "QUORUM_LOG_LEVEL"),
   };
 }

@@ -13,7 +13,7 @@ import type { Config } from "./config.js";
  * never a capability. docs/contract.md's capability table is held to this list by
  * test/capabilities-docs.test.ts, the way the tool lists are held to TOOLS.
  */
-export const CAPABILITIES = ["barge_in", "text_segments"] as const;
+export const CAPABILITIES = ["barge_in", "egress_proxy", "text_segments"] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -21,6 +21,7 @@ export type Capability = (typeof CAPABILITIES)[number];
 export function contractCapabilities(config: Config): Record<Capability, boolean> {
   return {
     barge_in: config.bargeIn,
+    egress_proxy: config.egressProxy !== undefined,
     text_segments: config.companionTextSegments,
   };
 }

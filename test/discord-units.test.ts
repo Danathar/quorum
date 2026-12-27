@@ -1,6 +1,8 @@
+import type { VoiceConnection } from "@discordjs/voice";
+import type { Client } from "discord.js";
 import OpusScript from "opusscript";
 import { Readable } from "node:stream";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   OPUS_FRAME_BYTES,
   OPUS_FRAME_SAMPLES,
@@ -15,6 +17,8 @@ import {
   upsampleToStereo48k,
 } from "../src/audio.js";
 import { isDisallowedIntents } from "../src/discord/shared.js";
+import { activeEgress, installEgress } from "../src/egress/index.js";
+import { EgressAssociationLostError } from "../src/egress/udp.js";
 import {
   confineOpusBuffers,
   loadDiscordRuntime,
@@ -584,5 +588,78 @@ describe("loadDiscordRuntime", () => {
       selfMute: true,
     });
     conn.destroy();
+  });
+
+  it("sets the voice connection up again when the egress proxy drops its UDP relay", async () => {
+    const rt = await loadDiscordRuntime();
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const conn = rt.voice.joinVoiceChannel({
+      guildId: "111111",
+      channelId: "333333",
+      adapterCreator: () => ({ sendPayload: () => true, destroy: () => undefined }),
+      selfDeaf: false,
+      selfMute: true,
+    }) as unknown as VoiceConnection;
+    const again = vi.spyOn(conn, "configureNetworking").mockImplementation(() => undefined);
+    const errors: string[] = [];
+    conn.on("error", (err) => errors.push(err.message));
+    const lose = (): boolean => conn.emit("error", new EgressAssociationLostError());
+    conn.emit("error", new Error("refused"));
+    vi.advanceTimersByTime(60_000);
+    expect(again).not.toHaveBeenCalled();
+
+    // Lost in a row: at once, then with growing waits.
+    for (const [i, wait] of [0, 1_000, 2_000, 4_000, 8_000].entries()) {
+      lose();
+      vi.advanceTimersByTime(Math.max(0, wait - 1));
+      if (wait > 0) expect(again).toHaveBeenCalledTimes(i);
+      vi.advanceTimersByTime(1);
+      expect(again).toHaveBeenCalledTimes(i + 1);
+    }
+    // A relay that held for a minute starts over.
+    vi.advanceTimersByTime(60_000);
+    for (const [i, wait] of [0, 1_000, 2_000, 4_000, 8_000].entries()) {
+      lose();
+      vi.advanceTimersByTime(wait);
+      expect(again).toHaveBeenCalledTimes(6 + i);
+    }
+    // One more ends the connection, and with it the meeting.
+    expect(conn.state.status).toBe("signalling");
+    lose();
+    expect(conn.state.status).toBe("destroyed");
+    expect(errors).toContain("the egress proxy dropped 6 UDP relays in a row");
+    vi.advanceTimersByTime(60_000);
+    expect(again).toHaveBeenCalledTimes(10);
+  });
+
+  it("does not set up a connection that was left while waiting for a new relay", async () => {
+    const rt = await loadDiscordRuntime();
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const conn = rt.voice.joinVoiceChannel({
+      guildId: "111111",
+      channelId: "444444",
+      adapterCreator: () => ({ sendPayload: () => true, destroy: () => undefined }),
+      selfDeaf: false,
+      selfMute: true,
+    }) as unknown as VoiceConnection;
+    const again = vi.spyOn(conn, "configureNetworking").mockImplementation(() => undefined);
+    conn.emit("error", new EgressAssociationLostError());
+    conn.destroy();
+    vi.advanceTimersByTime(60_000);
+    expect(again).not.toHaveBeenCalled();
+  });
+
+  it("gives Discord REST the egress proxy's dispatcher", async () => {
+    const uninstall = installEgress({ protocol: "http", host: "proxy.test", port: 1 }, "");
+    try {
+      const rt = await loadDiscordRuntime();
+      const client = rt.createClient({ messageContent: false }) as unknown as Client;
+      expect(client.rest.agent).toBe(activeEgress()?.dispatcher);
+      await client.destroy();
+    } finally {
+      uninstall();
+    }
   });
 });

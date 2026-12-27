@@ -9,7 +9,7 @@ Consumers ship on their own release trains (hive pins whatever quorum release it
 `GET /healthz` (no auth) reports what the build carries:
 
 ```json
-{"ok":true,"version":"0.7.5","contract":"quorum.contract/v1","capabilities":{"barge_in":false,"text_segments":false}}
+{"ok":true,"version":"0.7.5","contract":"quorum.contract/v1","capabilities":{"barge_in":false,"egress_proxy":false,"text_segments":false}}
 ```
 
 A capability key is present exactly when the build ships the feature; the value says whether it is effective in this process (the env var's setting). A build that predates a feature has no key for it, so presence is the test. The tools need no capability row: `tools/list` already names what a build serves, and additive response fields are carried by the responses themselves (a consumer that predates a field ignores it). A capability is for the rest: a behaviour an env var gates on quorum's side, where trying the surface only reads the refusal. Each capability lands in this table in the same pull request as the feature, held to the code by test/capabilities-docs.test.ts the way the tool lists are held to `TOOLS` (#196).
@@ -17,6 +17,7 @@ A capability key is present exactly when the build ships the feature; the value 
 | Capability | Env var | Feature |
 |---|---|---|
 | `barge_in` | `QUORUM_BARGE_IN` (default false) | Barge-in: a person starting to talk stops the line the bot is speaking and drops the queued ones (`say` resolves `cancelled:true`, the outbox carries `cancel_speech`); `say.cancel` is the explicit trigger |
+| `egress_proxy` | `QUORUM_EGRESS_PROXY` (default unset) | Quorum's outbound connections go through the configured `http://` or `socks5://` proxy, `NO_PROXY` destinations excepted. True for either scheme; only `socks5://` also carries Discord voice audio (UDP) |
 | `text_segments` | `QUORUM_COMPANION_TEXT_SEGMENTS` (default false) | A companion that transcribes on the person's own computer POSTs utterances to `/companion/segments` instead of PCM to `/companion/audio`, so a companion meeting needs no `QUORUM_TRANSCRIBE_URL` |
 
 ## Process model
@@ -40,6 +41,7 @@ Quorum also runs **without hive**, as a service any MCP client can consume (READ
 - Typed chat on Discord needs the privileged MessageContent intent, which the operator enables for the bot in the Discord developer portal. If Discord refuses it, quorum logs a warning once and connects without it: voice, transcripts and `chat.post` keep working, and no typed `chat` events arrive.
 - Discord voice watchdog: a voice connection can die without a single event (a reconnect that was signalled but never completed). `QUORUM_DISCORD_AUDIO_WATCHDOG_S`=90 (0 turns it off) is how long a live meeting's voice connection may stay not-Ready before it counts as dead; a connection that is `Ready` is healthy however quiet the room, so silence is never a failure. On a dead connection quorum logs a warning and rejoins the same channel once; if the rejoin fails or the connection dies again, the meeting moves to `failed` with reason `audio_connection_lost` (a `state` event hive can surface and re-invite from). Nothing crashes: the failed transition is all hive sees.
 - Discord gateway observability: after login the gateway connection is watched for its whole life. Every shard disconnect, reconnect, resume and client `error` is logged as one structured line (fixed fields: shard id and close code; no guild or channel ids). A loss that outlives discord.js's own reconnect lasts `QUORUM_DISCORD_GATEWAY_GRACE_S`=30 (0 turns the reporting off) counted from the disconnect; then `quorum_adapter_connected{adapter="discord"}` drops to 0 and Discord tools answer `platform_unavailable` (`the Discord gateway connection is down`) until the gateway resumes its session or re-identifies and becomes ready again, which flips the gauge back to 1 and is logged.
+- Egress proxy: `QUORUM_EGRESS_PROXY` (default unset: direct) is an `http://host:port` (CONNECT) or `socks5://host:port` proxy, without credentials, that every outbound TCP connection goes through: Discord REST, gateway and voice websocket, Vexa REST and `/ws`, transcription and TTS. Host names are sent to the proxy unresolved. `NO_PROXY` lists what is reached directly, and loopback always is. With `socks5://` Discord voice audio also goes through the proxy (UDP ASSOCIATE); with `http://` it is still sent as direct UDP.
 - Every numeric limit in this file is an env var with the default shown.
 
 ## 1. Quorum MCP tools (any MCP client; hive is the first)

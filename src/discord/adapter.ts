@@ -414,14 +414,7 @@ export class DiscordAdapter implements PlatformAdapter {
     // Left while the channel was being looked up: do not connect at all.
     if (meeting.terminal) return;
     const { voice } = this.opts.runtime;
-    const connection = voice.joinVoiceChannel({
-      guildId,
-      channelId,
-      adapterCreator: guild.voiceAdapterCreator,
-      selfDeaf: false,
-      selfMute: !this.opts.tts,
-      group: this.nextVoiceGroup(meeting),
-    });
+    const connection = this.openVoice(meeting, guild, channelId);
     try {
       await voice.entersState(
         connection,
@@ -482,6 +475,30 @@ export class DiscordAdapter implements PlatformAdapter {
   private nextVoiceGroup(meeting: Meeting): string {
     this.joinSeq += 1;
     return `${meeting.id}:${this.joinSeq}`;
+  }
+
+  /**
+   * Starts a voice connection. Its errors (a voice server or egress proxy that refuses it) are
+   * logged from the start: with no listener they would be uncaught and end the process. What they
+   * lead to is decided by the connection's state, which the join timeout and the watchdog follow.
+   */
+  private openVoice(meeting: Meeting, guild: GuildLike, channelId: string): VoiceConnectionLike {
+    const connection = this.opts.runtime.voice.joinVoiceChannel({
+      guildId: guild.id,
+      channelId,
+      adapterCreator: guild.voiceAdapterCreator,
+      selfDeaf: false,
+      selfMute: !this.opts.tts,
+      group: this.nextVoiceGroup(meeting),
+    });
+    connection.on("error", (err: Error) => {
+      this.opts.log.warn("discord: voice connection error", {
+        guild_id: guild.id,
+        channel_id: channelId,
+        error: err.message,
+      });
+    });
+    return connection;
   }
 
   /** Wires a Ready connection into a live meeting: player, receiver and state changes. */
@@ -623,14 +640,7 @@ export class DiscordAdapter implements PlatformAdapter {
         throw new Error("the channel is no longer a voice channel");
       }
       live.channel = channel;
-      connection = voice.joinVoiceChannel({
-        guildId,
-        channelId,
-        adapterCreator: guild.voiceAdapterCreator,
-        selfDeaf: false,
-        selfMute: !this.opts.tts,
-        group: this.nextVoiceGroup(meeting),
-      });
+      connection = this.openVoice(meeting, guild, channelId);
       await voice.entersState(
         connection,
         voice.Status.Ready,

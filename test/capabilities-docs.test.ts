@@ -36,10 +36,14 @@ describe("capabilities in the docs and the code", () => {
 
   it("reflects the env vars that gate the features", () => {
     const off = contractCapabilities(loadConfig({}));
-    expect(off).toEqual({ barge_in: false, text_segments: false });
+    expect(off).toEqual({ barge_in: false, egress_proxy: false, text_segments: false });
     const on = contractCapabilities(
-      loadConfig({ QUORUM_BARGE_IN: "true", QUORUM_COMPANION_TEXT_SEGMENTS: "1" }),
+      loadConfig({
+        QUORUM_BARGE_IN: "true",
+        QUORUM_EGRESS_PROXY: "http://proxy.test:3128",
+        QUORUM_COMPANION_TEXT_SEGMENTS: "1",
+      }),
     );
-    expect(on).toEqual({ barge_in: true, text_segments: true });
+    expect(on).toEqual({ barge_in: true, egress_proxy: true, text_segments: true });
   });
 });

@@ -1,4 +1,5 @@
-import { loadConfig } from "./config.js";
+import { loadConfig, loadEgress, type Config } from "./config.js";
+import { installEgress } from "./egress/index.js";
 import { createLogger, parseLevel, type Logger } from "./log.js";
 import { startQuorum, type AdapterFactory, type RunningQuorum } from "./app.js";
 import { CONTRACT_VERSION, VERSION } from "./version.js";
@@ -22,6 +23,11 @@ export interface CliIo {
   adapters?: AdapterFactory;
 }
 
+/** Routes outbound connections through the configured proxy, if any. Returns the undo. */
+function startEgress(config: Pick<Config, "egressProxy" | "noProxy">): () => void {
+  return config.egressProxy ? installEgress(config.egressProxy, config.noProxy) : () => undefined;
+}
+
 /** Returns an exit code, or a running server for `serve`. */
 export async function main(argv: string[], io: CliIo): Promise<number | RunningQuorum> {
   const cmd = argv[0] ?? "help";
@@ -34,7 +40,18 @@ export async function main(argv: string[], io: CliIo): Promise<number | RunningQ
     return 0;
   }
   if (cmd === "probe") {
-    return runProbe(argv.slice(1), io);
+    let stopEgress: () => void;
+    try {
+      stopEgress = startEgress(loadEgress(io.env));
+    } catch (err) {
+      io.err(`quorum probe: ${(err as Error).message}\n`);
+      return 2;
+    }
+    try {
+      return await runProbe(argv.slice(1), io);
+    } finally {
+      stopEgress();
+    }
   }
   if (cmd !== "serve") {
     io.err(`unknown command: ${cmd}\n\n${USAGE}`);
@@ -48,9 +65,27 @@ export async function main(argv: string[], io: CliIo): Promise<number | RunningQ
     return 2;
   }
   const log = io.logger ?? createLogger(parseLevel(config.logLevel));
+  const { egressProxy } = config;
+  if (egressProxy) {
+    log.info("outbound connections go through the egress proxy", { ...egressProxy });
+    if (egressProxy.protocol === "http" && config.discordTokenFile) {
+      log.warn(
+        "an HTTP egress proxy cannot carry Discord voice audio (UDP), which is sent directly; use a socks5:// proxy where direct UDP is blocked",
+      );
+    }
+  }
+  const stopEgress = startEgress(config);
   try {
-    return await startQuorum(config, log, io.adapters ?? discordAdapters());
+    const running = await startQuorum(config, log, io.adapters ?? discordAdapters());
+    return {
+      ...running,
+      close: async () => {
+        await running.close();
+        stopEgress();
+      },
+    };
   } catch (err) {
+    stopEgress();
     io.err(`quorum: ${(err as Error).message}\n`);
     return 1;
   }

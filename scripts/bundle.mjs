@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
+import { egressShim } from "./egress-shim.mjs";
 
 const OUT = "dist/quorum.mjs";
 
@@ -51,7 +52,7 @@ await build({
   format: "esm",
   target: "node22",
   external: EXTERNAL,
-  plugins: [daveyShim],
+  plugins: [daveyShim, egressShim],
   legalComments: "eof",
   logLevel: "warning",
   // CommonJS globals for inlined CJS code. opusscript's asm.js build (Opus decode and encode for

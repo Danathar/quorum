@@ -32,21 +32,30 @@ jobs:
 
       - run: npm ci
 
-      - name: Mutate changed source files
+      - name: Mutate changed source lines
         shell: bash
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -eo pipefail
-          changed=$(git diff --name-only --diff-filter=AMR "origin/$BASE_REF...HEAD" -- 'src/*.ts')
-          files=$(printf '%s\n' "$changed" \
-            | { grep -Ev '^src/bin\.ts$|\.d\.ts$|^$' || true; } \
+          # Only the changed line ranges: a small edit to a large file such as src/config.ts would
+          # otherwise mutate all of it, which does not fit in timeout-minutes.
+          ranges=$(git diff --no-color --no-ext-diff -U0 --diff-filter=AMR "origin/$BASE_REF...HEAD" \
+              -- 'src/*.ts' ':!src/bin.ts' ':!*.d.ts' \
+            | awk '
+                /^\+\+\+ b\// { file = substr($0, 7) }
+                /^@@ / {
+                  split($3, hunk, ",")
+                  first = substr(hunk[1], 2)
+                  count = hunk[2] == "" ? 1 : hunk[2]
+                  if (count > 0) print file ":" first "-" first + count - 1
+                }' \
             | paste -sd, -)
-          if [ -z "$files" ]; then
+          if [ -z "$ranges" ]; then
             echo "No mutable source changed." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          npm run test:mutation -- --mutate "$files" | tee "$RUNNER_TEMP/mutation.log"
+          npm run test:mutation -- --mutate "$ranges" | tee "$RUNNER_TEMP/mutation.log"
           {
             echo '```'
             sed -n '/% Mutation score/,$p' "$RUNNER_TEMP/mutation.log"

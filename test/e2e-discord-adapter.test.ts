@@ -253,6 +253,20 @@ describe("Discord voice watchdog", () => {
     sse.close();
   });
 
+  it("logs a voice connection's errors instead of letting them end the process", async () => {
+    const log = lines();
+    await boot({}, createLogger("info", log.push));
+    const id = await joinDiscord();
+    // An EventEmitter throws an "error" nobody listens for.
+    rt.connections[0]?.emit("error", new Error("egress proxy refused voice.test:443: HTTP 403"));
+    expect(
+      log
+        .warns()
+        .some((l) => l.includes("voice connection error") && l.includes("refused voice.test:443")),
+    ).toBe(true);
+    expect((await H().call("meeting.status", { meeting_id: id })).state).toBe("live");
+  });
+
   it("fails the meeting as audio_connection_lost when the rejoin cannot re-establish voice", async () => {
     const log = lines();
     await boot({ QUORUM_DISCORD_AUDIO_WATCHDOG_S: "1" }, createLogger("info", log.push));

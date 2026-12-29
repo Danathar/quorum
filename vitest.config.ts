@@ -5,6 +5,11 @@ import { defineConfig } from "vitest/config";
 // never-invoked functions can pass the lines gate (#431).
 export const COVERAGE_THRESHOLD_PERCENT = 90;
 
+// The thresholds above are totals over all of src/, which average an untested file away (#472),
+// so each file also has a floor of its own. Branches get a lower one because several files
+// already sit below 90 on branches; raise it as they improve.
+export const PER_FILE_BRANCH_FLOOR_PERCENT = 70;
+
 export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
@@ -22,6 +27,13 @@ export default defineConfig({
         branches: COVERAGE_THRESHOLD_PERCENT,
         functions: COVERAGE_THRESHOLD_PERCENT,
         statements: COVERAGE_THRESHOLD_PERCENT,
+        // Not a glob key such as "src/**/*.ts": vitest checks a glob's files as one total.
+        perFile: {
+          lines: COVERAGE_THRESHOLD_PERCENT,
+          branches: PER_FILE_BRANCH_FLOOR_PERCENT,
+          functions: COVERAGE_THRESHOLD_PERCENT,
+          statements: COVERAGE_THRESHOLD_PERCENT,
+        },
       },
     },
   },

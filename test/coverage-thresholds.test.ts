@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import config, { COVERAGE_THRESHOLD_PERCENT } from "../vitest.config.js";
+import config, {
+  COVERAGE_THRESHOLD_PERCENT,
+  PER_FILE_BRANCH_FLOOR_PERCENT,
+} from "../vitest.config.js";
 
 // The CI test job's "Coverage summary" step prints all four v8 metrics — lines, branches,
 // functions, statements — into the job summary, but a metric only fails the build when the
@@ -17,5 +20,15 @@ describe("vitest coverage thresholds", () => {
     for (const metric of METRICS) {
       expect(thresholds?.[metric], `${metric} threshold`).toBe(COVERAGE_THRESHOLD_PERCENT);
     }
+  });
+
+  // Totals over src/ hide a wholly untested file (#472); only perFile checks each file.
+  it("holds every src file to a floor on each metric", () => {
+    expect(config.test?.coverage?.thresholds?.perFile).toEqual({
+      lines: COVERAGE_THRESHOLD_PERCENT,
+      branches: PER_FILE_BRANCH_FLOOR_PERCENT,
+      functions: COVERAGE_THRESHOLD_PERCENT,
+      statements: COVERAGE_THRESHOLD_PERCENT,
+    });
   });
 });

@@ -251,7 +251,7 @@ install -d /opt/quorum && cp quorum.mjs /opt/quorum/
 npm install --prefix /opt/quorum --no-save @snazzah/davey@0.1.12
 ```
 
-Without it quorum runs normally and logs `discord disabled`; Discord tools answer `platform_unavailable`. CI smoke-tests the bundle both ways, from a directory with no other `node_modules`, on Linux amd64 and arm64 runners before a release is published.
+Without it quorum runs normally and logs `discord disabled`; Discord tools answer `platform_unavailable`. CI smoke-tests the bundle both ways, from a directory with no other `node_modules`, on Linux amd64 and arm64 runners before a release is published, on Node 22, 24 and 26. The test suite runs on the same three majors on every pull request.
 
 **Supported versions.** Quorum is 0.x: any release may change behaviour, and the surface a consumer builds against is the contract (`quorum.contract/v1`, [docs/contract.md](docs/contract.md)), versioned independently of the release version. The release policy on top of that:
 

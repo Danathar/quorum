@@ -66,6 +66,24 @@ describe("roadmap pointer", () => {
     expect(roadmap).toMatch(/scheduled-join persistence decision/);
   });
 
+  it("records both Vexa chat gaps as decided (#468)", () => {
+    expect(roadmap).toMatch(/Zoom chat is wanted, and arrives with the port/);
+    expect(roadmap).toMatch(/a Vexa chat edit route \(\[#468\]/);
+    // Upstream's 1.0 tree has a Zoom chat sender, so the gap is a pre-1.0 one.
+    for (const page of [readme, read("docs/data-handling.md")]) {
+      expect(page).not.toMatch(/Zoom\s+no\s+Vexa\s+serves/);
+    }
+    // The fork never serves Zoom chat, so no page may say the fork closes every
+    // chat gap outside Google Meet.
+    for (const page of [readme, roadmap, read("docs/vexa-compatibility.md")]) {
+      expect(page).not.toMatch(/in-meeting chat outside Google Meet/);
+    }
+    // Upstream's 1.0 tree lists Teams too, so upstream's 422 is a pre-1.0 one.
+    for (const page of [readme, read("docs/data-handling.md")]) {
+      expect(page).not.toMatch(/plain\s+upstream(\s+Vexa)?\s+answers\s+422/);
+    }
+  });
+
   it("README qualifies the schedule tools in hive's tool inventory (#457)", () => {
     // The tool list read as load-bearing for hive when nothing exercises it; the
     // inventory now says hive never calls the schedule tools and whom they serve.

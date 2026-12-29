@@ -1,0 +1,1 @@
+The Vexa fork strategy now has a pre-offer stall condition: a 2027-03-29 decision checkpoint on the parked contribution-rights path, and a 90-day clock from the port's offer-ready point, so the fallback can fire before any upstream offer is open (#463).

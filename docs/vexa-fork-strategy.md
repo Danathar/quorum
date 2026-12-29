@@ -70,7 +70,9 @@ rights path parked in
 upstream's contribution-rights regime puts hive-authored commits on the
 employer/client-controlled path, which needs an organizational authorization on
 file with upstream — an owner call. The 90-day fallback clock starts only when
-an offer sits unreviewed, so it has not started.
+an offer sits unreviewed, so it has not started — which is why the fallback also
+carries a [pre-offer stall condition](#pre-offer-stall-condition), so the
+parked rights path cannot hold the strategy open indefinitely.
 
 ## The carry today
 
@@ -236,6 +238,12 @@ decided in [#438](https://github.com/hivecommons/quorum/issues/438)):
    resumes after the port (#27483 step 5; with the fork's `main` back on the
    1.0 line the merge should be small again).
 
+Zoom meeting chat needs no row in that table and no carry. The pre-1.0 fork has
+no Zoom chat sender, upstream's 1.0 tree does, so the port brings it with the
+base ([#468](https://github.com/hivecommons/quorum/issues/468), recorded in
+[roadmap.md](roadmap.md#the-two-chat-gaps-on-vexa)). What the port has to show
+for it is a line confirmed in a live Zoom meeting.
+
 Each offer remains a normal upstream contribution from the fork's contributors;
 it needs no coordination from quorum beyond this page. The first offer of any
 kind waits on the rights path parked in
@@ -255,10 +263,40 @@ reads "yes" everywhere and the fork stops being a standalone requirement.
 Option B replaces Option A when upstream will not take the work. Trigger:
 **a patch area's offer sits unreviewed for 90 days, or upstream explicitly
 declines it**. The clock starts when the area's first offer is opened on the
-1.0-based line; no offer is open, so no clock is running. Then that area stops
+1.0-based line; no offer is open, so no clock is running — but the
+[pre-offer stall condition](#pre-offer-stall-condition) below runs its own
+clock before the first offer, and that one is running. Then that area stops
 being a "carry waiting on upstream" and becomes a permanent fork feature, and
 the fork hardening already built (own CI, scanning, runbooks — the bucket-A
 layer) is the support model for it.
+
+### Pre-offer stall condition
+
+The trigger above needs an open offer, and no offer can open while the rights
+path in [hivecommons/hive#20809](https://github.com/hivecommons/hive/issues/20809)
+is parked. Without a second trigger, the strategy would drift into a permanent
+fork (Option B) by default instead of by decision. So the clock also runs
+before the first offer, from the earlier of two start points:
+
+- **Decision checkpoint: 2027-03-29** (90 days after the 2026-12-29
+  re-sequencing). If the rights path has no recorded decision on
+  hive#20809 by then, the checkpoint is missed.
+- **Offer-ready point.** The 1.0 port in
+  [hivecommons/hive#27483](https://github.com/hivecommons/hive/issues/27483)
+  has produced the ported line, or upstream has published stable `v1.0.0`
+  (only `v1.0.0-rc.1` is out at the time of writing), and the rights path is
+  still undecided 90 days later.
+
+When either fires, the first offer is treated as stalled, and the fallback
+applies to the areas whose offers it blocks. A stall caused by a process
+blocker is not evidence that upstream refuses the patches, so the record must
+say it was a pre-offer stall, and reopening Option A remains possible once the
+rights path is decided. A maintainer may replace the checkpoint date, or name
+an owner for the rights-path decision, by editing this section with the
+reason. When a pre-offer stall fires, also re-record
+[vexa-compatibility.md](vexa-compatibility.md): standalone consumers then need
+the fork for spoken replies and in-meeting chat outside Google Meet until an
+offer lands.
 
 Record the trigger event here when it happens, so the next person reading
 this page knows which areas are permanently ours.

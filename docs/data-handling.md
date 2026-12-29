@@ -24,7 +24,7 @@ notice text and the retention knobs below to it.
   own consent notice does (hive posts `meetings.consent_text` on join, so hive's deployment sets
   `QUORUM_JOIN_NOTICE=off`).
 - Platform reach: on Meet the notice is posted through the Vexa bot's chat, and on Teams through
-  it too when the Vexa deployment serves Teams chat (the hivecommons/vexa fork does; plain
+  it too when the Vexa deployment serves Teams chat (the hivecommons/vexa fork does; pre-1.0
   upstream Vexa answers 422 for Teams, see [vexa-compatibility.md](vexa-compatibility.md)). On
   Zoom no pre-1.0 Vexa, the fork included, serves in-meeting chat, so the notice is logged as
   not posted; upstream's 1.0 tree has a Zoom chat sender and the fork gets it with its port

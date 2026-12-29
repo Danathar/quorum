@@ -78,6 +78,10 @@ describe("roadmap pointer", () => {
     for (const page of [readme, roadmap, read("docs/vexa-compatibility.md")]) {
       expect(page).not.toMatch(/in-meeting chat outside Google Meet/);
     }
+    // Upstream's 1.0 tree lists Teams too, so upstream's 422 is a pre-1.0 one.
+    for (const page of [readme, read("docs/data-handling.md")]) {
+      expect(page).not.toMatch(/plain\s+upstream(\s+Vexa)?\s+answers\s+422/);
+    }
   });
 
   it("README qualifies the schedule tools in hive's tool inventory (#457)", () => {

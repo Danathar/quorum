@@ -42,6 +42,9 @@ const COMPANION_STATUSES = new Set(["400", "404", "405", "409", "413", "500"]);
 /** Status codes /mcp refuses a request with before it becomes a tool call; other is `other`. */
 const MCP_STATUSES = new Set(["400", "405", "413"]);
 
+/** Status codes /events refuses a subscription with before a stream is established; other is `other`. */
+const EVENTS_STATUSES = new Set(["400", "404", "405"]);
+
 /** Seconds; spans a cached local call to a transcription request that runs into its timeout. */
 export const DURATION_BUCKETS = [
   0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60,
@@ -309,6 +312,10 @@ export class Metrics {
     "quorum_mcp_requests_rejected_total",
     "MCP requests rejected at the /mcp transport layer (wrong method, unparseable or oversized body), by status.",
   );
+  private readonly eventsRejections = new CounterFamily(
+    "quorum_http_events_rejected_total",
+    "SSE /events subscriptions rejected before a stream was established (wrong method, malformed after_seq, unknown meeting), by status.",
+  );
   private readonly sseClients = new GaugeFamily(
     "quorum_sse_clients",
     "SSE /events streams currently connected, by subscription scope.",
@@ -462,9 +469,24 @@ export class Metrics {
     this.mcpRejections.inc({ status: MCP_STATUSES.has(code) ? code : "other" });
   }
 
+  /**
+   * An /events subscription quorum refused before a stream was established (wrong method,
+   * malformed after_seq, unknown meeting); `status` is the HTTP status it was answered with.
+   */
+  eventsRejected(status: number): void {
+    const code = String(status);
+    this.eventsRejections.inc({ status: EVENTS_STATUSES.has(code) ? code : "other" });
+  }
+
   constructor() {
     this.sseClients.seed({ scope: "meeting" });
     this.sseClients.seed({ scope: "all" });
+    // /events exists on every listener, so its rejection statuses seed unconditionally: a series
+    // born at 1 has no earlier sample, so a scraper's increase() would miss the first refusal
+    // (#409, the convention sseClients above follows for the same route).
+    for (const status of ["400", "404", "405", "other"]) {
+      this.eventsRejections.seed({ status });
+    }
     // Runbook-alerted, and /events needs no adapter: seeded from start so increase() counts the
     // first drop after a restart.
     this.sseStalledDisconnects.seed({});
@@ -634,6 +656,7 @@ export class Metrics {
       ...this.outboxEvictions.render(),
       ...this.companionVadDrops.render(),
       ...this.mcpRejections.render(),
+      ...this.eventsRejections.render(),
       ...this.sseClients.render(),
       ...this.sseEventsSent.render(),
       ...this.sseStalledDisconnects.render(),

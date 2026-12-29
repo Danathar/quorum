@@ -28,7 +28,7 @@ is in the file named by the process's `QUORUM_TOKEN_FILE`:
 
 ```sh
 curl -fsS -H "Authorization: Bearer $(cat "$QUORUM_TOKEN_FILE")" \
-  http://127.0.0.1:8765/metrics | grep -E '^quorum_(adapter_connected|meetings|upstream_requests_total|transcript_segments_dropped_total|companion_requests_rejected_total|companion_vad_dropped_total|http_unauthorized_total|http_client_errors_total|audio_packets_dropped_total|audio_denoiser_fallback_total|say_delivery_failures_total|discord_voice_rejoins_total|egress_udp_relay_losses_total|egress_tunnel_failures_total|discord_voice_failures_total|mcp_requests_rejected_total|chat_lines_total|tool_calls_total|process_start_time_seconds|build_info|sse_clients|sse_events_sent_total|sse_stalled_disconnects_total|vexa_ws_events_total|scheduled_joins_total|schedules_pending)'
+  http://127.0.0.1:8765/metrics | grep -E '^quorum_(adapter_connected|meetings|upstream_requests_total|transcript_segments_dropped_total|companion_requests_rejected_total|companion_vad_dropped_total|http_unauthorized_total|http_client_errors_total|audio_packets_dropped_total|audio_denoiser_fallback_total|say_delivery_failures_total|say_tones_total|discord_voice_rejoins_total|egress_udp_relay_losses_total|egress_tunnel_failures_total|discord_voice_failures_total|mcp_requests_rejected_total|chat_lines_total|tool_calls_total|process_start_time_seconds|build_info|sse_clients|sse_events_sent_total|sse_stalled_disconnects_total|vexa_ws_events_total|scheduled_joins_total|schedules_pending)'
 ```
 
 Use the address from `QUORUM_LISTEN` if it is not the default. Counters reset
@@ -60,6 +60,7 @@ and `state`, so a meeting's whole lifecycle is in the logs without an
 | `quorum_companion_vad_dropped_total` rising                                       | Companion: transcript empty or missing speech while every other signal is green                  | [Transcription](#transcription)   |
 | `quorum_upstream_requests_total{service="tts",outcome="error"}` rising            | Discord and companion: `say` answers `upstream_error`, the bot is silent                         | [TTS](#tts)                       |
 | `quorum_say_delivery_failures_total` rising                                       | Discord: the bot's lines are cut short while the TTS service is healthy                          | [TTS](#tts)                       |
+| `quorum_say_tones_total{outcome="dropped"}` rising                                | The listening chime does not sound, so the bot seems deaf to its name                            | [Listening tone](#listening-tone) |
 | `quorum_adapter_connected{adapter="discord"} 0`                                   | Discord tools answer `platform_unavailable`                                                      | [Discord](#discord)               |
 | `quorum_chat_lines_total{delivery="unconfirmed"}` rising with `confirmed` flat    | Meet, Teams, Zoom and companion: posted lines may never appear                                   | [Chat delivery](#chat-delivery)   |
 | `quorum_discord_voice_rejoins_total` rising                                       | Discord: the bot is intermittently deaf in a meeting that still looks live                       | [Discord](#discord)               |
@@ -94,10 +95,12 @@ this runbook to open.
 
 Quorum does **not** evaluate the second group, so no `metrics alert:` line is
 logged for failed meetings, Vexa socket events, VAD drops, chat delivery,
-dropped stalled consumers or a restart: watch those from an external scraper or compare two reads of
+dropped listening tones, dropped stalled consumers or a restart: watch those from an external scraper or compare two reads of
 `/metrics`. (The companion adapter logs its own warn line for VAD drops,
-described under [Transcription](#transcription), and `chat.post` logs its own
-for a confirm that missed, described under [Chat delivery](#chat-delivery).)
+described under [Transcription](#transcription), `chat.post` logs its own
+for a confirm that missed, described under [Chat delivery](#chat-delivery), and
+each adapter logs its own for a dropped tone, described under
+[Listening tone](#listening-tone).)
 The restart expression is left out on
 purpose: a freshly started process is young by definition, so in process it
 would warn on every deploy instead of reporting the exit that preceded it,
@@ -128,6 +131,7 @@ sum by (event) (increase(quorum_vexa_ws_events_total[5m])) > 0
 sum by (channel) (increase(quorum_companion_vad_dropped_total[1m])) > 10
 sum by (platform) (increase(quorum_chat_lines_total{delivery="unconfirmed"}[5m])) > 0
   unless sum by (platform) (increase(quorum_chat_lines_total{delivery="confirmed"}[5m])) > 0
+sum by (platform) (increase(quorum_say_tones_total{outcome="dropped"}[5m])) > 0
 ```
 
 The upstream error ratio counts every retry, so it can rise while each segment
@@ -587,6 +591,35 @@ this counter: it is a tool error (see [Tool errors](#tool-errors)).
    `/companion/outbox` within the same timeout, so it stopped polling or lost
    its connection. Check the app on the person's computer and
    `quorum_companion_requests_rejected_total{route="outbox"}`.
+
+## Listening tone
+
+Logs: `companion: listening tone not played` (at most one line a minute per
+meeting, with `meeting_id`, `reason` and the `dropped` count since the last),
+`discord: listening tone not played` (with `meeting_id`),
+`listening tone not sent` (Vexa). Every `say.tone` call's `tool call` line also
+carries `played`.
+
+`say.tone` answers `ok` whether or not the chime sounds.
+`quorum_say_tones_total{outcome="dropped"}` counts the chimes quorum tried to
+play and could not; `platform` names the adapter. A `played:false` for a
+deliberate skip (a line is being said, a tone is already on its way, the bot has
+no voice) is in neither outcome.
+
+1. Companion, `the companion is not fetching its outbox`: the app has not
+   polled `/companion/outbox` within `QUORUM_COMPANION_CONNECTED_MS`. Check it
+   on the person's computer and
+   `quorum_companion_requests_rejected_total{route="outbox"}`.
+2. Companion, `not fetched within QUORUM_COMPANION_TONE_TTL_MS`: the app polls
+   more slowly than the tone lives, or stopped right after the call. A
+   `say.tone` that answered `played:true` ends up here. It is counted at the
+   next `say.tone` or outbox fetch, or when the meeting ends.
+3. Discord: the player could not play the clip; `error` says why. Look at the
+   voice connection ([Discord](#discord)). A player error also counts in
+   `quorum_say_delivery_failures_total{reason="playback_error"}`.
+4. Vexa: the speak request failed; `error` carries the answer (a bot that was
+   not admitted refuses it). Check [Vexa](#vexa). A bot that accepts the request
+   and drops the tone because its audio is busy is not visible to quorum.
 
 ## Event delivery
 

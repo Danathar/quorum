@@ -66,6 +66,15 @@ describe("roadmap pointer", () => {
     expect(roadmap).toMatch(/scheduled-join persistence decision/);
   });
 
+  it("records both Vexa chat gaps as decided (#468)", () => {
+    expect(roadmap).toMatch(/Zoom chat is wanted, and arrives with the port/);
+    expect(roadmap).toMatch(/a Vexa chat edit route \(\[#468\]/);
+    // Upstream's 1.0 tree has a Zoom chat sender, so the gap is a pre-1.0 one.
+    for (const page of [readme, read("docs/data-handling.md")]) {
+      expect(page).not.toMatch(/Zoom\s+no\s+Vexa\s+serves/);
+    }
+  });
+
   it("README qualifies the schedule tools in hive's tool inventory (#457)", () => {
     // The tool list read as load-bearing for hive when nothing exercises it; the
     // inventory now says hive never calls the schedule tools and whom they serve.

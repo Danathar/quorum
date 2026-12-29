@@ -26,9 +26,10 @@ import type { Metrics } from "./metrics.js";
  * expression (time() - quorum_process_start_time_seconds < 120) is a deliberate exception: a
  * freshly started process is young by definition, so in process it would warn on every deploy
  * rather than report the exit that preceded it, and the process supervisor already sees the
- * restart. The failed-meeting, Vexa socket event, VAD-drop and chat delivery expressions are not
- * evaluated either: the companion adapter logs its own warn line for VAD drops, `chat.post` logs
- * its own for a confirm that missed, and the rest need an external scraper.
+ * restart. The failed-meeting, Vexa socket event, VAD-drop, chat delivery and listening-tone
+ * expressions are not evaluated either: the companion adapter logs its own warn line for VAD
+ * drops, `chat.post` logs its own for a confirm that missed, each adapter logs its own for a
+ * dropped tone, and the rest need an external scraper.
  *
  * A missing series is a configuration question, not an outage: an adapter that is not
  * configured exports no gauge at all (#313), so only a configured adapter can read 0.

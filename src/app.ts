@@ -98,6 +98,7 @@ export async function startQuorum(
       stream,
       registry,
       log,
+      metrics,
       lobbyTimeoutS: config.lobbyTimeoutS,
       echoWindowS: config.echoWindowS,
       chatConfirmTimeoutMs: config.chatConfirmTimeoutMs,

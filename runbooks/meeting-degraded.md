@@ -11,7 +11,7 @@ while every configured adapter reports connected, or
 not — the named adapter picks the section below. Which upstream within that
 adapter is failing, and everything else, still shows up on `GET /metrics`.
 Quorum watches for some of them itself: every `QUORUM_METRICS_WATCH_S` (30 s,
-`0` turns the watcher off) it evaluates eight of the user-impact expressions
+`0` turns the watcher off) it evaluates nine of the user-impact expressions
 below and logs a `metrics alert: …` warn line when one trips. The others need an
 external scraper or a manual read.
 
@@ -28,7 +28,7 @@ is in the file named by the process's `QUORUM_TOKEN_FILE`:
 
 ```sh
 curl -fsS -H "Authorization: Bearer $(cat "$QUORUM_TOKEN_FILE")" \
-  http://127.0.0.1:8765/metrics | grep -E '^quorum_(adapter_connected|meetings|upstream_requests_total|transcript_segments_dropped_total|companion_requests_rejected_total|companion_vad_dropped_total|http_unauthorized_total|http_client_errors_total|audio_packets_dropped_total|audio_denoiser_fallback_total|say_delivery_failures_total|discord_voice_rejoins_total|egress_udp_relay_losses_total|discord_voice_failures_total|mcp_requests_rejected_total|chat_lines_total|tool_calls_total|process_start_time_seconds|build_info|sse_clients|sse_events_sent_total|sse_stalled_disconnects_total|vexa_ws_events_total|scheduled_joins_total|schedules_pending)'
+  http://127.0.0.1:8765/metrics | grep -E '^quorum_(adapter_connected|meetings|upstream_requests_total|transcript_segments_dropped_total|companion_requests_rejected_total|companion_vad_dropped_total|http_unauthorized_total|http_client_errors_total|audio_packets_dropped_total|audio_denoiser_fallback_total|say_delivery_failures_total|discord_voice_rejoins_total|egress_udp_relay_losses_total|egress_tunnel_failures_total|discord_voice_failures_total|mcp_requests_rejected_total|chat_lines_total|tool_calls_total|process_start_time_seconds|build_info|sse_clients|sse_events_sent_total|sse_stalled_disconnects_total|vexa_ws_events_total|scheduled_joins_total|schedules_pending)'
 ```
 
 Use the address from `QUORUM_LISTEN` if it is not the default. Counters reset
@@ -50,6 +50,7 @@ and `state`, so a meeting's whole lifecycle is in the logs without an
 | `quorum_http_unauthorized_total` rising                                           | Every route refuses its clients while `/healthz` stays green                                     | [Auth](#auth)                     |
 | `quorum_http_client_errors_total` rising                                          | Clients cannot connect at all: their requests die at the HTTP parser before any route runs       | [HTTP listener](#http-listener)   |
 | `quorum_mcp_requests_rejected_total` rising with `quorum_tool_calls_total` flat   | Hive and the agents go quiet: their MCP requests never become tool calls                         | [MCP transport](#mcp-transport)   |
+| `quorum_egress_tunnel_failures_total` rising                                      | Every upstream can fail at once: transcript, voice, chat and joins                               | [Egress proxy](#egress-proxy)     |
 | `quorum_adapter_connected{adapter="vexa"} 0`                                      | Meet, Teams and Zoom: no new transcript or chat events                                           | [Vexa](#vexa)                     |
 | `quorum_vexa_ws_events_total{event="reconnect"}` rising                           | Meet, Teams and Zoom: the gateway socket is flapping — transcript gaps, a resync on every reopen | [Vexa](#vexa)                     |
 | `quorum_upstream_requests_total{service="vexa",outcome="error"}` rising           | Meet, Teams and Zoom: `meeting.join`, `chat.post`, `say` fail                                    | [Vexa](#vexa)                     |
@@ -115,6 +116,7 @@ sum by (adapter) (increase(quorum_transcript_segments_dropped_total[5m])) > 0
 sum by (reason) (increase(quorum_say_delivery_failures_total[5m])) > 0
 sum(increase(quorum_discord_voice_rejoins_total[5m])) > 0
 sum by (reason) (increase(quorum_egress_udp_relay_losses_total[5m])) > 0
+increase(quorum_egress_tunnel_failures_total[5m]) > 0
 increase(quorum_audio_packets_dropped_total[5m]) > 0
 increase(quorum_scheduled_joins_total{outcome="failed"}[5m]) > 0
 
@@ -189,11 +191,16 @@ the [hive-oke rollback notes](../deploy/hive-oke/README.md#rollback)), and
 
 ## Egress proxy
 
-Log: `egress proxy tunnel failed`, only with `QUORUM_EGRESS_PROXY` set. It
-carries `target` (`host:port`) and the proxy's reason in `error`. It explains a
-transcription, TTS or Vexa error that only says `unreachable or timed out`: fix
-the proxy's allowlist, the proxy itself or `NO_PROXY` before looking at that
-service.
+Only with `QUORUM_EGRESS_PROXY` set. Log: `egress proxy tunnel failed`, one per
+TCP tunnel the proxy refused or failed to open, fetch and websocket alike
+(Discord gateway and voice, Vexa `/ws`). It carries `target` (`host:port`) and
+the proxy's reason in `error`. Each is counted in
+`quorum_egress_tunnel_failures_total`, which the `metrics alert: egress proxy
+tunnel failures` line fires on. The proxy is shared by every outbound
+connection, so the `transcribe`, `tts` and `vexa` error ratios can fire together
+with it, and their errors only say `unreachable or timed out`: fix the proxy's
+allowlist, the proxy itself or `NO_PROXY` before looking at those services. The
+`target` tells which destination was refused.
 
 ## Meetings
 

@@ -8,7 +8,7 @@ import type { Metrics } from "./metrics.js";
  * existed with no consumer, so a meeting that lost its transcript or voice was always reported
  * by the people in it, never by the system). The alert surface is the existing JSON log stream.
  *
- * Eight of the runbook's user-impact expressions — the ones the runbook marks as evaluated by
+ * Nine of the runbook's user-impact expressions — the ones the runbook marks as evaluated by
  * quorum itself — over a window fixed at five minutes:
  *
  *     quorum_adapter_connected == 0
@@ -18,6 +18,7 @@ import type { Metrics } from "./metrics.js";
  *     sum by (reason) (increase(quorum_say_delivery_failures_total[5m])) > 0
  *     sum(increase(quorum_discord_voice_rejoins_total[5m])) > 0
  *     sum by (reason) (increase(quorum_egress_udp_relay_losses_total[5m])) > 0
+ *     increase(quorum_egress_tunnel_failures_total[5m]) > 0
  *     increase(quorum_audio_packets_dropped_total[5m]) > 0
  *     increase(quorum_scheduled_joins_total{outcome="failed"}[5m]) > 0
  *
@@ -140,7 +141,8 @@ function counterIncreases(
 /**
  * Evaluates the runbook's expressions over a window of snapshots (oldest first, newest last) and
  * returns the alerts firing now, keyed stably (`adapter:vexa`, `upstream:tts`, `dropped:discord`,
- * `say:synthesize_skip`, `voice:rejoins`, `relay:lost`, `audio:packets`, `scheduled:failed`). The
+ * `say:synthesize_skip`, `voice:rejoins`, `relay:lost`, `egress:tunnel`, `audio:packets`,
+ * `scheduled:failed`). The
  * gauge is read from the newest snapshot alone; each counter is differenced against the oldest
  * snapshot in the window (a ratio of rates over one window is the ratio of increases).
  */
@@ -239,6 +241,13 @@ export function evaluateAlerts(history: Snapshot[]): Map<string, FiringAlert> {
     out.set(`relay:${reason}`, {
       what: "egress UDP relay losses",
       fields: { reason, lost, runbook: `${RUNBOOK}#discord` },
+    });
+  }
+  const tunnels = counterIncreases(prev, current, "quorum_egress_tunnel_failures_total").get("");
+  if (tunnels !== undefined) {
+    out.set("egress:tunnel", {
+      what: "egress proxy tunnel failures",
+      fields: { failed: tunnels, runbook: `${RUNBOOK}#egress-proxy` },
     });
   }
   const packets = counterIncreases(prev, current, "quorum_audio_packets_dropped_total").get("");

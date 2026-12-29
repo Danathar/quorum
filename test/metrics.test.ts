@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TtsClient } from "../src/tts.js";
 import { Transcriber } from "../src/transcribe.js";
 import { TOOLS, boundedToolName } from "../src/mcp.js";
 import { CONTRACT_VERSION, VERSION } from "../src/version.js";
-import { DURATION_BUCKETS, Metrics, timedUpstream } from "../src/metrics.js";
+import { DURATION_BUCKETS, LAG_WINDOW_MS, Metrics, timedUpstream } from "../src/metrics.js";
 import { Meeting } from "../src/meeting.js";
 import { VexaClient } from "../src/vexa/client.js";
 import { TOKEN, startHarness, type Harness } from "./helpers/harness.js";
@@ -143,6 +143,44 @@ describe("Metrics", () => {
     expect(text).toContain(
       `quorum_build_info{version="${VERSION}",contract="${CONTRACT_VERSION}"} 1`,
     );
+  });
+
+  it("renders memory gauges and event-loop lag averaged over the last window only", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval"] });
+    try {
+      const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const m = new Metrics();
+      const read = (name: string) =>
+        Number(m.render().match(new RegExp(`^${name} (\\S+)$`, "m"))?.[1]);
+      const lag = () => read("quorum_event_loop_lag_seconds");
+      expect(read("quorum_process_resident_memory_bytes")).toBeGreaterThan(0);
+      expect(read("quorum_process_heap_used_bytes")).toBeGreaterThan(0);
+      // Nothing sampled yet reads 0, not NaN.
+      expect(lag()).toBe(0);
+
+      await sleep(30);
+      const until = performance.now() + 300;
+      while (performance.now() < until); // stall the loop
+      await sleep(30);
+      expect(lag()).toBeGreaterThan(0.02);
+      vi.advanceTimersByTime(LAG_WINDOW_MS);
+      expect(lag()).toBeGreaterThan(0.02);
+
+      // The stall drops out with its window, and an idle loop reads under the 10 ms the
+      // histogram samples at (the raw mean includes that interval).
+      await expect
+        .poll(
+          async () => {
+            await sleep(100);
+            vi.advanceTimersByTime(LAG_WINDOW_MS);
+            return lag();
+          },
+          { timeout: 5_000 },
+        )
+        .toBeLessThan(0.009);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("counts undecodable packets and denoiser fallbacks in label-free series", () => {
@@ -375,7 +413,9 @@ describe("Metrics", () => {
     expect(text).toContain('quorum_scheduled_joins_total{outcome="failed"} 2');
     // Arming again seeds nothing new: the outcome label set is fixed at two series.
     m.scheduleArmed();
-    expect(m.render()).toBe(text);
+    const joins = (t: string) =>
+      t.split("\n").filter((line) => line.startsWith("quorum_scheduled_joins_total"));
+    expect(joins(m.render())).toEqual(joins(text));
   });
 
   it("reads the pending-schedules gauge from the scheduler at scrape time", () => {

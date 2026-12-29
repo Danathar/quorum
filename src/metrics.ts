@@ -3,6 +3,7 @@
  * value comes from a fixed set (the contract tool list, three upstream services, three adapters,
  * ok/error, the companion routes, status codes and channels, the seven meeting states and five platforms, the two
  * chat delivery verdicts, the Vexa websocket events, the egress relay loss reasons, the scheduled-join outcomes,
+ 
  * the build's own version constants), never from caller input: no meeting ids, user ids, URLs or error strings.
  */
 
@@ -248,6 +249,10 @@ export class Metrics {
     "quorum_egress_udp_relay_losses_total",
     "Egress UDP relays Discord voice lost, by reason: the proxy dropped the association, or a replacement never came up. Each is an audio gap while the meeting stays live.",
   );
+  private readonly egressTunnelFailures = new CounterFamily(
+    "quorum_egress_tunnel_failures_total",
+    "TCP tunnels (fetch and websocket) the egress proxy refused or failed to open.",
+  );
   private readonly discordVoiceFailures = new CounterFamily(
     "quorum_discord_voice_failures_total",
     "Discord meetings that ended failed/audio_connection_lost because the voice connection died.",
@@ -369,6 +374,19 @@ export class Metrics {
    */
   egressUdpRelayLost(reason: EgressRelayLossReason): void {
     this.egressUdpRelayLosses.inc({ reason });
+  }
+
+  /** Exports the tunnel failure counter at 0: the runbook alerts on it, see {@link seedAlerted}. */
+  egressProxyConfigured(): void {
+    this.egressTunnelFailures.seed({});
+  }
+
+  /**
+   * The egress proxy gave no TCP tunnel, for a fetch or a websocket. Label-free on purpose, like
+   * the Discord voice counters: a label naming the destination would be unbounded.
+   */
+  egressTunnelFailed(): void {
+    this.egressTunnelFailures.inc({});
   }
 
   /** A chat line dropped from a companion outbox that had reached QUORUM_COMPANION_OUTBOX_MAX. */
@@ -548,6 +566,7 @@ export class Metrics {
       ...this.chatLines.render(),
       ...this.discordVoiceRejoins.render(),
       ...this.egressUdpRelayLosses.render(),
+      ...this.egressTunnelFailures.render(),
       ...this.discordVoiceFailures.render(),
       ...this.outboxEvictions.render(),
       ...this.companionVadDrops.render(),

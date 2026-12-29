@@ -715,5 +715,6 @@ describe("alerted counters before their first event", () => {
     expect(text).not.toContain('adapter="companion"');
     expect(text).not.toContain("quorum_companion_vad_dropped_total{");
     expect(text).not.toContain("\nquorum_discord_voice_rejoins_total ");
+    expect(text).not.toContain("\nquorum_egress_tunnel_failures_total ");
   });
 });

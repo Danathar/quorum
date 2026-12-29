@@ -670,6 +670,7 @@ describe("alerted counters before their first event", () => {
         'quorum_vexa_ws_events_total{event="dropped_frame"}',
         'quorum_vexa_ws_events_total{event="pong_timeout"}',
         'quorum_vexa_ws_events_total{event="error"}',
+        'quorum_say_tones_total{platform="vexa",outcome="dropped"}',
       ],
     ],
     [
@@ -685,6 +686,7 @@ describe("alerted counters before their first event", () => {
         'quorum_egress_udp_relay_losses_total{reason="lost"}',
         'quorum_egress_udp_relay_losses_total{reason="setup_failed"}',
         "quorum_audio_packets_dropped_total",
+        'quorum_say_tones_total{platform="discord",outcome="dropped"}',
       ],
     ],
     [
@@ -695,6 +697,7 @@ describe("alerted counters before their first event", () => {
         'quorum_chat_lines_total{platform="companion",delivery="unconfirmed"}',
         'quorum_companion_vad_dropped_total{channel="call"}',
         'quorum_companion_vad_dropped_total{channel="mic"}',
+        'quorum_say_tones_total{platform="companion",outcome="dropped"}',
       ],
     ],
   ] as const)("exports %s series at 0 once the adapter registers", (adapter, series) => {

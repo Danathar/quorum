@@ -26,7 +26,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:mutation": "stryker run",
-    "test:tools": "node --test tools/betty-sim/test/*.test.js",
+    "test:tools": "node --test tools/betty-sim/test/*.test.js tools/parakeet/test/*.test.js",
     "check:tools": "node scripts/check-tools-test-coverage.mjs",
     "smoke": "node scripts/smoke.mjs dist/quorum.mjs"
   },

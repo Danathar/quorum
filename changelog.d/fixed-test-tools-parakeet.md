@@ -1,0 +1,1 @@
+`npm run test:tools` now runs the parakeet unit tests as well as the betty-sim ones, matching the CI `tools` job (#427). Before, a parakeet regression passed every documented local check and only failed in CI.

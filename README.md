@@ -265,7 +265,8 @@ npm run lint
 npm run typecheck
 npm run build         # tsc, then dist/quorum.mjs and its checksum
 npm run smoke         # runs dist/quorum.mjs from an empty directory
-npm run check:tools    # every tools/ logic module has a test importing it, or an allowlist entry
+npm run test:tools    # betty-sim and parakeet unit tests, Node built-ins only
+npm run check:tools   # every tools/ logic module has a test importing it, or an allowlist entry
 ```
 
 `npm run lint` ends with a file-size ratchet over `src/` (#419): a TypeScript file there may not pass 800 lines, and the files already over it when the gate landed — the three platform adapters — are grandfathered at their recorded counts in [`.file-size-ratchet.txt`](.file-size-ratchet.txt), so they may shrink but not grow. Violations are warning-only for one release, then the check starts failing. When a split or a cleanup leaves a grandfathered file smaller, lower or drop its baseline line in the same pull request; the check prints the exact line to change.

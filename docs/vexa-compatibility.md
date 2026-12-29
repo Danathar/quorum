@@ -5,8 +5,8 @@ The standalone story ([README, "Running quorum without hive"](../README.md#runni
 `QUORUM_VEXA_URL` at "your Vexa deployment". This page is what that sentence means, decided in
 [#255](https://github.com/hivecommons/quorum/issues/255): **a self-hosted
 [Vexa-ai/vexa](https://github.com/Vexa-ai/vexa) is the supported gateway for a standalone
-consumer, for everything except spoken replies and in-meeting chat outside Google Meet (and `chat.edit`,
-which no Vexa serves) — those
+consumer, for everything except spoken replies and Teams in-meeting chat (and Zoom chat, which no
+pre-1.0 Vexa serves, the fork included, and `chat.edit`, which no Vexa serves) — those
 need the [hivecommons/vexa](https://github.com/hivecommons/vexa) fork until the port onto
 upstream's 1.0 tree and the upstream offers cut from it land them
 ([vexa-fork-strategy.md](vexa-fork-strategy.md)).** The shared deployment the project

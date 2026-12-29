@@ -73,6 +73,11 @@ describe("roadmap pointer", () => {
     for (const page of [readme, read("docs/data-handling.md")]) {
       expect(page).not.toMatch(/Zoom\s+no\s+Vexa\s+serves/);
     }
+    // The fork never serves Zoom chat, so no page may say the fork closes every
+    // chat gap outside Google Meet.
+    for (const page of [readme, roadmap, read("docs/vexa-compatibility.md")]) {
+      expect(page).not.toMatch(/in-meeting chat outside Google Meet/);
+    }
   });
 
   it("README qualifies the schedule tools in hive's tool inventory (#457)", () => {

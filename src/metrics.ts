@@ -6,6 +6,7 @@
  * the build's own version constants), never from caller input: no meeting ids, user ids, URLs or error strings.
  */
 
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import type { ChatDelivery } from "./adapter.js";
 import type { Meeting, Platform } from "./meeting.js";
 import { CONTRACT_VERSION, VERSION } from "./version.js";
@@ -44,6 +45,13 @@ export const DURATION_BUCKETS = [
 ] as const;
 
 const MS_PER_S = 1000;
+const NS_PER_MS = 1e6;
+const NS_PER_S = 1e9;
+
+/** How often the event-loop delay histogram samples; each raw sample includes this interval. */
+const LAG_RESOLUTION_MS = 10;
+/** The window `quorum_event_loop_lag_seconds` averages over. */
+export const LAG_WINDOW_MS = 60_000;
 
 /** The platforms each adapter serves, for the chat series seeded when it registers. */
 const CHAT_PLATFORMS: Record<AdapterName, readonly Platform[]> = {
@@ -191,6 +199,36 @@ class GaugeFamily {
   }
 }
 
+/**
+ * Mean event-loop lag over the last completed window (the running one until the first completes).
+ * A mean over the process lifetime would bury a few saturated minutes under days of idle, and
+ * resetting on read would let one scraper empty another's sample, so a timer rolls the window.
+ */
+class EventLoopLag {
+  private readonly histogram = monitorEventLoopDelay({ resolution: LAG_RESOLUTION_MS });
+  private completed: number | undefined;
+
+  constructor() {
+    this.histogram.enable();
+    setInterval(() => {
+      this.completed = this.running();
+      this.histogram.reset();
+    }, LAG_WINDOW_MS).unref();
+  }
+
+  seconds(): number {
+    return this.completed ?? this.running();
+  }
+
+  private running(): number {
+    // An empty histogram's mean is NaN.
+    if (this.histogram.count === 0) {
+      return 0;
+    }
+    return Math.max(0, this.histogram.mean - LAG_RESOLUTION_MS * NS_PER_MS) / NS_PER_S;
+  }
+}
+
 export class Metrics {
   private readonly toolCalls = new CounterFamily(
     "quorum_tool_calls_total",
@@ -285,6 +323,7 @@ export class Metrics {
   private schedulesProvider: (() => number) | undefined;
   /** Unix seconds captured once at construction, so a jump between scrapes means a restart. */
   private readonly startedAtSec = Math.floor(Date.now() / MS_PER_S);
+  private readonly eventLoopLag = new EventLoopLag();
 
   /** `tool` must already be bounded to the contract list (see boundedToolName in mcp.ts). */
   toolCall(tool: string, outcome: Outcome, durationMs: number): void {
@@ -512,6 +551,7 @@ export class Metrics {
   }
 
   render(): string {
+    const memory = process.memoryUsage();
     const lines = [
       "# HELP quorum_process_start_time_seconds Unix seconds when this process started; a jump between scrapes means quorum restarted and every counter reset with it.",
       "# TYPE quorum_process_start_time_seconds gauge",
@@ -519,6 +559,15 @@ export class Metrics {
       "# HELP quorum_build_info Build and contract version of this process, fixed at 1; the same values GET /healthz reports.",
       "# TYPE quorum_build_info gauge",
       `quorum_build_info${renderLabels({ version: VERSION, contract: CONTRACT_VERSION })} 1`,
+      "# HELP quorum_process_resident_memory_bytes Resident set size of this process, read at scrape time.",
+      "# TYPE quorum_process_resident_memory_bytes gauge",
+      `quorum_process_resident_memory_bytes ${memory.rss}`,
+      "# HELP quorum_process_heap_used_bytes V8 heap in use, read at scrape time; audio buffers and WebAssembly memory live outside it.",
+      "# TYPE quorum_process_heap_used_bytes gauge",
+      `quorum_process_heap_used_bytes ${memory.heapUsed}`,
+      "# HELP quorum_event_loop_lag_seconds Mean event-loop delay over the last completed 60 s window (since start during the first).",
+      "# TYPE quorum_event_loop_lag_seconds gauge",
+      `quorum_event_loop_lag_seconds ${this.eventLoopLag.seconds()}`,
       ...this.toolCalls.render(),
       ...this.toolDuration.render(),
       ...this.upstreamRequests.render(),

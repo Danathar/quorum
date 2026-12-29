@@ -28,7 +28,7 @@ is in the file named by the process's `QUORUM_TOKEN_FILE`:
 
 ```sh
 curl -fsS -H "Authorization: Bearer $(cat "$QUORUM_TOKEN_FILE")" \
-  http://127.0.0.1:8765/metrics | grep -E '^quorum_(adapter_connected|meetings|upstream_requests_total|transcript_segments_dropped_total|companion_requests_rejected_total|companion_vad_dropped_total|http_unauthorized_total|audio_packets_dropped_total|audio_denoiser_fallback_total|say_delivery_failures_total|discord_voice_rejoins_total|egress_udp_relay_losses_total|discord_voice_failures_total|mcp_requests_rejected_total|chat_lines_total|tool_calls_total|process_start_time_seconds|build_info|sse_clients|sse_events_sent_total|sse_stalled_disconnects_total|vexa_ws_events_total|scheduled_joins_total|schedules_pending)'
+  http://127.0.0.1:8765/metrics | grep -E '^quorum_(adapter_connected|meetings|upstream_requests_total|transcript_segments_dropped_total|companion_requests_rejected_total|companion_vad_dropped_total|http_unauthorized_total|audio_packets_dropped_total|audio_denoiser_fallback_total|say_delivery_failures_total|discord_voice_rejoins_total|egress_udp_relay_losses_total|discord_voice_failures_total|mcp_requests_rejected_total|chat_lines_total|tool_calls_total|process_start_time_seconds|build_info|sse_clients|sse_events_sent_total|sse_stalled_disconnects_total|vexa_ws_events_total|scheduled_joins_total|schedules_pending|process_resident_memory_bytes|process_heap_used_bytes|event_loop_lag_seconds)'
 ```
 
 Use the address from `QUORUM_LISTEN` if it is not the default. Counters reset
@@ -71,6 +71,7 @@ and `state`, so a meeting's whole lifecycle is in the logs without an
 | `quorum_meetings{state="failed"}` above 0                                         | Meetings failing: joins or live meetings dying while the adapters look healthy                   | [Meetings](#meetings)             |
 | `quorum_scheduled_joins_total{outcome="failed"}` rising                           | A scheduled join failed at fire time: the meeting started without the bot                        | [Meetings](#meetings)             |
 | `quorum_meetings{state="live"}` 0 while a meeting should be running               | No meeting is live: either nothing was joined or it already ended                                | [Meetings](#meetings)             |
+| `quorum_event_loop_lag_seconds` staying high, or memory only growing              | Discord and companion: audio drops, rejoins and transcribe errors while the services are healthy | [Resources](#resources)           |
 | `quorum_process_start_time_seconds` jumping between two reads                     | Quorum restarted; every counter above reset to zero with it                                      | the process supervisor's logs     |
 
 Every adapter series — `vexa`, `discord` and `companion` alike — exists only
@@ -601,6 +602,27 @@ dropped, not buffered without end.
    warn/drop pairs is a consumer that stalls on every reconnect — fix its
    side. The drop is safe for the consumer: it reconnects with `after_seq`
    and replays what it missed, the same path as any lost stream.
+
+## Resources
+
+One process, on one event loop, decodes, denoises, resamples and encodes all
+meeting audio. When it saturates or runs short of memory, Discord audio packets
+drop, the voice watchdog rejoins and transcription requests time out and count
+as `transcribe` errors, although the services are healthy. Quorum does not
+evaluate an alert on these gauges, so read them yourself before blaming the
+transcription or TTS service.
+
+1. `quorum_event_loop_lag_seconds` is the mean event-loop delay over the last
+   completed minute: near `0` when idle. An audio frame is 20 ms, so a mean that
+   stays in the tens of milliseconds means the loop is not keeping up.
+2. `quorum_process_resident_memory_bytes` and
+   `quorum_process_heap_used_bytes` move with the meetings quorum holds. Compare
+   reads hours apart at a similar load: growth that never comes back down is a
+   leak. Audio buffers and WebAssembly memory show only in the resident size.
+3. Check how many people are speaking in the live meetings, `quorum_meetings`
+   (ended meetings stay held for `QUORUM_MEETING_RETENTION_S`) and
+   `QUORUM_MAX_MEETINGS`. Lowering either setting takes a restart, and a restart
+   drops every meeting and scheduled join quorum holds in memory.
 
 ## Tool errors
 

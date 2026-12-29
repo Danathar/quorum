@@ -174,6 +174,9 @@ Behaviour targets: act on final segments only; ask at pauses longer than `SPEK_M
 | `quorum_mcp_requests_rejected_total` | counter | `status` (`400`, `405`, `413`; any other is `other`): `/mcp` requests quorum refused at the transport layer, before they became tool calls |
 | `quorum_process_start_time_seconds` | gauge | none: unix seconds when this process started, set once at startup; a jump between scrapes means quorum restarted and every counter reset with it |
 | `quorum_build_info` | gauge | `version`, `contract`: the same values `GET /healthz` reports, fixed at 1, so the versions deployed across a fleet are one query |
+| `quorum_process_resident_memory_bytes` | gauge | none: resident set size of the process, read at scrape time |
+| `quorum_process_heap_used_bytes` | gauge | none: V8 heap in use, read at scrape time; audio buffers and WebAssembly memory live outside the heap and show only in the resident size |
+| `quorum_event_loop_lag_seconds` | gauge | none: mean delay of the process's one event loop over the last completed 60 s window (since start during the first); near 0 when idle, and it rises when work on the loop delays the audio it carries |
 | `quorum_sse_clients` | gauge | `scope` (`meeting`, `all`): SSE `/events` streams currently connected, by subscription mode — one meeting's stream (`?meeting_id=`) or the shared stream of every meeting |
 | `quorum_sse_events_sent_total` | counter | none: events written to connected `/events` streams, the connection snapshot, replay and live events alike |
 | `quorum_sse_stalled_disconnects_total` | counter | none: `/events` streams quorum dropped because their consumer stopped reading — the write buffer stayed full past `QUORUM_SSE_STALL_DEADLINE_MS`; exported at `0` from start |

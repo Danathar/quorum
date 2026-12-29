@@ -1,12 +1,13 @@
 /**
  * Dependency-free Prometheus metrics, served by `GET /metrics` (docs/contract.md). Every label
  * value comes from a fixed set (the contract tool list, three upstream services, three adapters,
- * ok/error, the companion routes, status codes and channels, the seven meeting states and five platforms, the Vexa
- * websocket events, the egress relay loss reasons, the build's own version constants), never from caller input: no
- * meeting ids, user ids, URLs or error strings.
+ * ok/error, the companion routes, status codes and channels, the seven meeting states and five platforms, the two
+ * chat delivery verdicts, the Vexa websocket events, the egress relay loss reasons, the build's own version
+ * constants), never from caller input: no meeting ids, user ids, URLs or error strings.
  */
 
-import type { Meeting } from "./meeting.js";
+import type { ChatDelivery } from "./adapter.js";
+import type { Meeting, Platform } from "./meeting.js";
 import { CONTRACT_VERSION, VERSION } from "./version.js";
 
 export type Outcome = "ok" | "error";
@@ -41,6 +42,13 @@ export const DURATION_BUCKETS = [
 ] as const;
 
 const MS_PER_S = 1000;
+
+/** The platforms each adapter serves, for the chat series seeded when it registers. */
+const CHAT_PLATFORMS: Record<AdapterName, readonly Platform[]> = {
+  vexa: ["google_meet", "teams", "zoom"],
+  discord: ["discord"],
+  companion: ["companion"],
+};
 
 type Labels = Record<string, string>;
 
@@ -222,6 +230,10 @@ export class Metrics {
     "quorum_say_delivery_failures_total",
     "Spoken audio quorum did not deliver, by reason: a sentence skipped because its synthesis failed, or a clip the audio player could not play.",
   );
+  private readonly chatLines = new CounterFamily(
+    "quorum_chat_lines_total",
+    "Lines chat.post handed to a platform, by platform and delivery verdict (unconfirmed includes every line posted without confirm).",
+  );
   private readonly discordVoiceRejoins = new CounterFamily(
     "quorum_discord_voice_rejoins_total",
     "Discord voice connections the watchdog rejoined after a stall.",
@@ -306,6 +318,11 @@ export class Metrics {
   /** Speech quorum meant to play but did not deliver: a sentence skipped, or playback that failed. */
   sayDeliveryFailed(reason: SayDeliveryReason): void {
     this.sayDeliveryFailures.inc({ reason });
+  }
+
+  /** A line `chat.post` handed to a platform; a failed send throws and is a tool error instead. */
+  chatLine(platform: Platform, delivery: ChatDelivery): void {
+    this.chatLines.inc({ platform, delivery });
   }
 
   /**
@@ -395,6 +412,10 @@ export class Metrics {
    * Seeded per adapter: one that is not configured keeps exporting no series.
    */
   private seedAlerted(adapter: AdapterName): void {
+    for (const platform of CHAT_PLATFORMS[adapter]) {
+      this.chatLines.seed({ platform, delivery: "confirmed" });
+      this.chatLines.seed({ platform, delivery: "unconfirmed" });
+    }
     const services: UpstreamService[] = adapter === "vexa" ? ["vexa"] : ["transcribe", "tts"];
     for (const service of services) {
       this.upstreamRequests.seed({ service, outcome: "ok" });
@@ -460,6 +481,7 @@ export class Metrics {
       ...this.companionRejections.render(),
       ...this.unauthorizedRequests.render(),
       ...this.sayDeliveryFailures.render(),
+      ...this.chatLines.render(),
       ...this.discordVoiceRejoins.render(),
       ...this.egressUdpRelayLosses.render(),
       ...this.discordVoiceFailures.render(),

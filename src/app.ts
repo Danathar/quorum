@@ -125,7 +125,7 @@ export async function startQuorum(
     maxPending: config.scheduleMaxPending,
     fire: (args, scheduleId) => quorum.join(args, scheduleId),
   });
-  const quorum: Quorum = new Quorum({ config, registry, adapters, log, scheduler });
+  const quorum: Quorum = new Quorum({ config, registry, adapters, log, scheduler, metrics });
   const server = createHttpServer({ quorum, config, log, token, companion, metrics });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

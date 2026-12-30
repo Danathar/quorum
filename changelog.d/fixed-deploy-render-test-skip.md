@@ -1,0 +1,1 @@
+`npm test` no longer fails on a machine without `kubectl`: `test/deploy-render.test.ts` rendered the `hive-oke` and `lke` overlays while vitest collected the suites, so the `skipIf` never took effect. The renders now run in `beforeAll`, which a skipped suite does not execute (#512).

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 /**
  * Renders the deploy overlays (deploy/base + deploy/<env>) with kubectl's built-in kustomize
@@ -79,7 +79,10 @@ describe.skipIf(!canRender)("deploy overlays render", () => {
 });
 
 describe.skipIf(!canRender)("deploy/hive-oke render", () => {
-  const rendered = render("hive-oke");
+  let rendered = "";
+  beforeAll(() => {
+    rendered = render("hive-oke");
+  });
 
   it("keeps the live Services on the CPU tiers until the GPU cutover", () => {
     expect(nameRef(oneDoc(rendered, "Service", "vexa-transcription"), "selector")).toBe(
@@ -115,7 +118,10 @@ describe.skipIf(!canRender)("deploy/hive-oke render", () => {
 });
 
 describe.skipIf(!canRender)("deploy/lke render", () => {
-  const rendered = render("lke");
+  let rendered = "";
+  beforeAll(() => {
+    rendered = render("lke");
+  });
 
   it("serves live traffic from the GPU tiers", () => {
     expect(nameRef(oneDoc(rendered, "Service", "vexa-transcription"), "selector")).toBe(

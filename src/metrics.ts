@@ -561,6 +561,7 @@ export class Metrics {
     if (adapter === "companion") {
       this.companionVadDrops.seed({ channel: "call" });
       this.companionVadDrops.seed({ channel: "mic" });
+      this.sayDeliveryFailures.seed({ reason: "playback_error" });
       return;
     }
     this.audioPacketsDropped.seed({});

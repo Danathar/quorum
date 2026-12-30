@@ -1,0 +1,1 @@
+- The smart-turn CI job now builds the sidecar image with buildx and the GitHub Actions layer cache, so the base image, pip dependencies and pinned ONNX model are not re-downloaded on every run when their inputs are unchanged (#511).

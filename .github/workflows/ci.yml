@@ -111,8 +111,20 @@ jobs:
       # tests above run on host Python and skip the model path entirely (#253). The build
       # validates the digest-pinned base image, the apt/pip installs in the slim image, the
       # COPY set, and the pinned model download plus its SHA-256 check.
+      #
+      # Layer cache (#511): buildx with the GitHub Actions cache backend keeps the base image,
+      # apt/pip and pinned-model layers between runs, so an unchanged Dockerfile,
+      # requirements.txt or fetch-model.sh does not re-download them. Any change to those
+      # inputs invalidates its layer and everything after it, so the checks above still run.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the sidecar image
-        run: docker build -t smart-turn-sidecar tools/smart-turn
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: tools/smart-turn
+          load: true
+          tags: smart-turn-sidecar
+          cache-from: type=gha,scope=smart-turn
+          cache-to: type=gha,scope=smart-turn,mode=max
       # Exercises the ENTRYPOINT with SMART_TURN_MODEL set: /healthz only answers after
       # server.py has constructed the Detector, which loads the fetched ONNX model.
       # server.py refuses to start without a token (#286), so the container gets a

@@ -15,7 +15,13 @@ const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url),
 describe("smart-turn sidecar image CI", () => {
   it("builds the tools/smart-turn image", () => {
     // The build is what runs fetch-model.sh and its SHA-256 check inside the container.
-    expect(ci).toMatch(/run: docker build -t smart-turn-sidecar tools\/smart-turn\n/);
+    expect(ci).toMatch(/context: tools\/smart-turn\n/);
+    expect(ci).toMatch(/load: true\n\s+tags: smart-turn-sidecar\n/);
+  });
+
+  it("caches the image layers between runs (#511)", () => {
+    expect(ci).toMatch(/cache-from: type=gha,scope=smart-turn\n/);
+    expect(ci).toMatch(/cache-to: type=gha,scope=smart-turn,mode=max\n/);
   });
 
   it("runs the container and polls its health endpoint", () => {

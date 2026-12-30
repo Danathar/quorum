@@ -39,9 +39,16 @@ export function redact(text: string): string {
   return out;
 }
 
+/**
+ * QUORUM_LOG_LEVEL, case-insensitive. Unset: info. Any other value is refused (#508), so an
+ * operator who asks for a level that does not exist is told instead of silently running at info.
+ */
 export function parseLevel(raw: string | undefined): LogLevel {
-  const v = (raw ?? "").toLowerCase();
-  return v === "debug" || v === "warn" || v === "error" ? v : "info";
+  const v = (raw ?? "info").toLowerCase();
+  if (v === "debug" || v === "info" || v === "warn" || v === "error") {
+    return v;
+  }
+  throw new Error(`QUORUM_LOG_LEVEL must be debug, info, warn or error, got ${JSON.stringify(v)}`);
 }
 
 export function createLogger(

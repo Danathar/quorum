@@ -264,6 +264,8 @@ describe("loadConfig", () => {
     });
     expect(loadConfig({ QUORUM_VEXA_VOICE: "off" }).vexaVoiceDefault).toBe(false);
     expect(loadConfig({}).discordCommandName).toBe("hive");
+    expect(loadConfig({}).logLevel).toBe("info");
+    expect(loadConfig({ QUORUM_LOG_LEVEL: " " }).logLevel).toBe("info");
   });
 
   it.each([
@@ -275,6 +277,7 @@ describe("loadConfig", () => {
     [{ QUORUM_DISCORD_COMMAND_NAME: "x".repeat(33) }, /1-32/],
     [{ QUORUM_VEXA_VOICE: "maybe" }, /true or false/],
     [{ QUORUM_LISTEN: "nope" }, /host:port/],
+    [{ QUORUM_LOG_LEVEL: "warning" }, /QUORUM_LOG_LEVEL must be debug, info, warn or error/],
     [
       { QUORUM_COMPANION_EARLY_MS: "-1" },
       /QUORUM_COMPANION_EARLY_MS must be a non-negative integer/,

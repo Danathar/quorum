@@ -33,7 +33,13 @@ describe("logger", () => {
     expect(parseLevel("warn")).toBe("warn");
     expect(parseLevel("error")).toBe("error");
     expect(parseLevel(undefined)).toBe("info");
-    expect(parseLevel("loud")).toBe("info");
+    expect(parseLevel("Info")).toBe("info");
+  });
+
+  it.each(["warning", "trace", "verbose", "fatal", "loud"])("refuses the level %j", (raw) => {
+    expect(() => parseLevel(raw)).toThrow(
+      `QUORUM_LOG_LEVEL must be debug, info, warn or error, got "${raw}"`,
+    );
   });
 
   it("defaults to stderr", () => {

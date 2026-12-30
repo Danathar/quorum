@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { addSecret } from "./log.js";
+import { addSecret, parseLevel, type LogLevel } from "./log.js";
 import { QuorumError } from "./errors.js";
 import type { EgressProxy } from "./egress/tunnel.js";
 import { DEFAULT_ZOOM_HOSTED_DOMAINS, parseHostedZoomList } from "./urls.js";
@@ -272,7 +272,7 @@ export interface Config {
   egressProxy: EgressProxy | undefined;
   /** The NO_PROXY list of destinations reached directly although egressProxy is set. */
   noProxy: string;
-  logLevel: string | undefined;
+  logLevel: LogLevel;
 }
 
 type Env = Record<string, string | undefined>;
@@ -663,7 +663,7 @@ export function loadConfig(env: Env = process.env): Config {
     maxMeetings: positiveInt(env, "QUORUM_MAX_MEETINGS", DEFAULTS.maxMeetings),
     metricsWatchS: nonNegativeInt(env, "QUORUM_METRICS_WATCH_S", DEFAULTS.metricsWatchS),
     ...loadEgress(env),
-    logLevel: optional(env, "QUORUM_LOG_LEVEL"),
+    logLevel: parseLevel(optional(env, "QUORUM_LOG_LEVEL")),
   };
 }
 

@@ -1,6 +1,6 @@
 import { loadConfig, loadEgress, type Config } from "./config.js";
 import { installEgress, type TunnelFailureListener } from "./egress/index.js";
-import { createLogger, parseLevel, type Logger } from "./log.js";
+import { createLogger, type Logger } from "./log.js";
 import { Metrics } from "./metrics.js";
 import { startQuorum, type AdapterFactory, type RunningQuorum } from "./app.js";
 import { CONTRACT_VERSION, VERSION } from "./version.js";
@@ -72,7 +72,7 @@ export async function main(argv: string[], io: CliIo): Promise<number | RunningQ
     io.err(`quorum: ${(err as Error).message}\n`);
     return 2;
   }
-  const log = io.logger ?? createLogger(parseLevel(config.logLevel));
+  const log = io.logger ?? createLogger(config.logLevel);
   const { egressProxy } = config;
   if (egressProxy) {
     log.info("outbound connections go through the egress proxy", { ...egressProxy });

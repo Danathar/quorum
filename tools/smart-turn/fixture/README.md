@@ -87,7 +87,9 @@ SMART_TURN_MODEL=./smart-turn-v3.2-cpu.onnx \
 ```
 
 Attach `c1-real.json` (and the two live `persona_timings` JSON blobs from
-`src/scripts/betty-latency-report.sh`) to hive#21472.
+`src/scripts/betty-latency-report.sh` in
+[hivecommons/hive](https://github.com/hivecommons/hive/blob/HEAD/src/scripts/betty-latency-report.sh))
+to hive#21472.
 
 ## Where the audio lives
 

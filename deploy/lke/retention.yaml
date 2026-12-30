@@ -17,6 +17,8 @@ metadata:
   labels:
     app.kubernetes.io/name: meetings-retention
     app.kubernetes.io/part-of: quorum
+# The sweeper only calls the gateway; it never talks to the Kubernetes API.
+automountServiceAccountToken: false
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -74,9 +76,22 @@ spec:
         spec:
           serviceAccountName: meetings-retention
           restartPolicy: Never
-          automountServiceAccountToken: true
+          # The sweeper never calls the Kubernetes API (the kubelet injects the tenant key
+          # through envFrom), so it gets no service-account token.
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
           containers:
             - name: sweep
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
               image: docker.io/python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
               env:
                 - name: GATEWAY_URL

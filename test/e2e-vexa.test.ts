@@ -3,6 +3,7 @@ import { silentLogger, type Logger } from "../src/log.js";
 import { FakeVexa } from "./helpers/fakeVexa.js";
 import {
   openSse,
+  resyncAppliedLogger,
   startHarness,
   tempDir,
   until,
@@ -18,12 +19,13 @@ beforeAll(async () => {
 });
 afterAll(() => fake.stop());
 
-const SYNC_SETTLE_MS = 20;
-/** Whether this harness's feed has opened and its first REST read has been answered. */
+/** Whether this harness's feed has opened and its first row read has been applied. */
 let feedSynced = false;
+const resyncLog = resyncAppliedLogger();
 
 function start(env: Record<string, string> = {}, log: Logger = silentLogger): Promise<Harness> {
   feedSynced = false;
+  resyncLog.reset();
   return startHarness(
     {
       QUORUM_VEXA_URL: fake.url,
@@ -39,7 +41,7 @@ function start(env: Record<string, string> = {}, log: Logger = silentLogger): Pr
       ...env,
     },
     undefined,
-    log,
+    resyncLog.wrap(log),
   );
 }
 
@@ -66,9 +68,8 @@ async function joinMeet(extra: Record<string, unknown> = {}): Promise<string> {
   await until(() => fake.sockets.size > 0 && fake.subscribeFrames.length > 0);
   if (!feedSynced) {
     // The feed opens on a harness's first join, and the adapter then reads the bot's row once
-    // over REST. Let that answer land before a test sends frames, or it could undo them.
-    await until(() => fake.requests.some((x) => x.method === "GET" && x.path.startsWith("/bots?")));
-    await new Promise((res) => setTimeout(res, SYNC_SETTLE_MS));
+    // over REST and applies it. Wait for that apply, or it could undo frames sent next.
+    await until(resyncLog.applied);
     feedSynced = true;
   }
   return r.meeting_id as string;
@@ -84,8 +85,13 @@ function status(s: string, nativeId = "abc-defg-hij", id = 100): Record<string, 
 
 async function goLive(): Promise<string> {
   const id = await joinMeet();
-  fake.broadcast(status("active"));
-  await until(() => h.q.quorum.registry.get(id)?.state === "live");
+  // Send the frame again while the meeting is not live, so a row read applied after the first
+  // frame degrades to a retry instead of a timeout.
+  await until(() => {
+    if (h.q.quorum.registry.get(id)?.state === "live") return true;
+    fake.broadcast(status("active"));
+    return false;
+  });
   return id;
 }
 

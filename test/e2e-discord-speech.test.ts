@@ -288,6 +288,36 @@ describe("Discord speech", () => {
     expect(metrics).toContain('quorum_tool_calls_total{tool="say",outcome="ok"} 1');
   });
 
+  it("names the meeting on every warn line of a say that fails after it answered ok", async () => {
+    const warns: Array<{ msg: string; fields?: Record<string, unknown> }> = [];
+    await boot(ttsEnv(), {
+      ...silentLogger,
+      warn: (msg, fields) => warns.push({ msg, fields }),
+    });
+    const id = await joinDiscord();
+    tts.byInput.set(S1, { status: 200, body: clip(1) });
+    tts.byInput.set(S2, { status: 503, body: "kokoro is down" });
+    // The player refuses the first sentence's resource; the second sentence is skipped.
+    player().playError = new Error("the player refused the resource");
+    await H().call("say", { meeting_id: id, text: `${S1} ${S2}`, confirm: false });
+    await until(
+      () =>
+        warns.some((w) => w.msg.includes("could not be synthesized")) &&
+        warns.some((w) => w.msg.includes("playback failed")),
+    );
+    player().emit("error", new Error("the opus stream broke"));
+    const speech = warns.filter(
+      (w) => w.msg.includes("could not be synthesized") || w.msg.includes("playback failed"),
+    );
+    expect(speech.length).toBeGreaterThanOrEqual(3);
+    for (const w of speech) expect(w.fields).toMatchObject({ meeting_id: id });
+    const metrics = await (
+      await fetch(H().q.url + "/metrics", { headers: { Authorization: `Bearer ${TOKEN}` } })
+    ).text();
+    expect(metrics).toContain('quorum_say_delivery_failures_total{reason="playback_error"} 2');
+    expect(metrics).toContain('quorum_tool_calls_total{tool="say",outcome="ok"} 1');
+  });
+
   it("barge-in stops the line playing, drops queued lines unsynthesized, and speaks again after", async () => {
     await boot(ttsEnv());
     const id = await joinDiscord();

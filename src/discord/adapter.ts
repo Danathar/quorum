@@ -453,7 +453,10 @@ export class DiscordAdapter implements PlatformAdapter {
         // Log-only by design: the player emits this off the tool-call path, so the metric is the
         // only signal that a line was cut short (the say call already answered ok).
         this.opts.metrics?.sayDeliveryFailed("playback_error");
-        this.opts.log.warn("discord: speech playback failed", { error: err.message });
+        this.opts.log.warn("discord: speech playback failed", {
+          meeting_id: meeting.id,
+          error: err.message,
+        });
       });
       live.player = player;
     }

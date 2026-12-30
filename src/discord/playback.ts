@@ -99,6 +99,7 @@ export async function speakLine(
         } else if (!failed) {
           ctx.opts.metrics?.sayDeliveryFailed("synthesize_skip");
           ctx.opts.log.warn("discord: a sentence could not be synthesized; skipped", {
+            meeting_id: meeting.id,
             error: String(err),
           });
         }
@@ -156,7 +157,7 @@ export async function playListeningTone(ctx: PlaybackContext, meeting: Meeting):
   }
   try {
     live.toning = true;
-    void playClip(ctx, live, upsampleToStereo48k(ctx.tonePcm())).then(
+    void playClip(ctx, meeting, live, upsampleToStereo48k(ctx.tonePcm())).then(
       (failure) => {
         live.toning = false;
         if (failure === undefined) {
@@ -269,7 +270,7 @@ async function playQueued(ctx: PlaybackContext, meeting: Meeting, live: Live): P
       // the fresh drain a later say starts; do not consume those clips here.
       if (gen !== live.speechGen) break;
       if (!pcm || ctx.live.get(meeting.id) !== live) continue;
-      await playClip(ctx, live, pcm);
+      await playClip(ctx, meeting, live, pcm);
       if (gen !== live.speechGen) break;
     }
   } finally {
@@ -286,7 +287,12 @@ async function playQueued(ctx: PlaybackContext, meeting: Meeting, live: Live): P
  * Plays one clip and resolves when the player is idle again (or a safety timeout passes), with
  * why the clip was not played; undefined when it was. Never rejects on a player failure.
  */
-function playClip(ctx: PlaybackContext, live: Live, pcm: Buffer): Promise<string | undefined> {
+function playClip(
+  ctx: PlaybackContext,
+  meeting: Meeting,
+  live: Live,
+  pcm: Buffer,
+): Promise<string | undefined> {
   const player = live.player as AudioPlayerLike;
   const { runtime } = ctx.opts;
   const frames = pcmFrames(pcm);
@@ -346,7 +352,10 @@ function playClip(ctx: PlaybackContext, live: Live, pcm: Buffer): Promise<string
     } catch (err) {
       failure = String(err);
       ctx.opts.metrics?.sayDeliveryFailed("playback_error");
-      ctx.opts.log.warn("discord: speech playback failed", { error: String(err) });
+      ctx.opts.log.warn("discord: speech playback failed", {
+        meeting_id: meeting.id,
+        error: String(err),
+      });
       done();
     }
   });

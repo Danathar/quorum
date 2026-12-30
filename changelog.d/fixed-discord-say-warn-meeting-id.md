@@ -1,0 +1,1 @@
+The Discord warn lines `discord: a sentence could not be synthesized; skipped` and `discord: speech playback failed` (player error and `player.play` failure) now carry `meeting_id`, so a skipped sentence or playback error can be attributed to a meeting when several are live (#497).

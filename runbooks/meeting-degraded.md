@@ -483,8 +483,10 @@ transcription service and not at a proxy page or another API.
 ## TTS
 
 Logs: `discord: a sentence could not be synthesized; skipped`,
-`discord: speech playback failed`. Both carry `meeting_id` and the error in
-`error`, so a failure names its meeting when several are live.
+`discord: speech playback failed`, `discord: speech playback stalled; clip
+dropped` (a clip whose player neither finished nor errored — the safety timer
+cut it). All carry `meeting_id`; the first two also carry the error in `error`,
+so a failure names its meeting when several are live.
 
 1. The service is `vexa-tts:8880`. It selects `vexa-tts-gpu` on LKE and
    `vexa-tts` on hive-oke ([Which cluster](#which-cluster)):
@@ -502,10 +504,14 @@ Logs: `discord: a sentence could not be synthesized; skipped`,
    `quorum_upstream_requests_total{service="tts"}` stays healthy is a delivery
    problem, not a TTS outage: `synthesize_skip` counts a sentence skipped
    because its synthesis failed (a `say` in streaming mode answers `ok` even
-   then), and `playback_error` counts a clip the audio player could not play,
-   which drops the rest of its line; on the companion `playback_error` also
-   counts a `confirm:false` line that failed after `say` answered `queued`
-   (reported `failed`, never fetched or never reported played). The bot's lines are cut short while the
+   then), and `playback_error` counts a speech clip the audio player could not
+   play or never finished — a stall the playback safety timer cuts, logged as
+   `discord: speech playback stalled; clip dropped` — which drops the rest of
+   its line (a stalled listening tone is not this counter; it shows as a
+   `quorum_say_tones_total{outcome="dropped"}` rise); on the companion
+   `playback_error` also counts a `confirm:false` line that failed after `say`
+   answered `queued` (reported `failed`, never fetched or never reported
+   played). The bot's lines are cut short while the
    TTS service answers fine, so look at the player and the voice connection
    (see [Discord](#discord)), not at the TTS deployment.
 
@@ -662,9 +668,11 @@ no voice) is in neither outcome.
    more slowly than the tone lives, or stopped right after the call. A
    `say.tone` that answered `played:true` ends up here. It is counted at the
    next `say.tone` or outbox fetch, or when the meeting ends.
-3. Discord: the player could not play the clip; `error` says why. Look at the
-   voice connection ([Discord](#discord)). A player error also counts in
-   `quorum_say_delivery_failures_total{reason="playback_error"}`.
+3. Discord: the player could not play the clip; `error` says why (a stall reads
+   `the player did not finish the clip`, cut by the playback safety timer). Look
+   at the voice connection ([Discord](#discord)). A player error also counts in
+   `quorum_say_delivery_failures_total{reason="playback_error"}`; a stalled
+   tone does not — it is a tone drop only.
 4. Vexa: the speak request failed; `error` carries the answer (a bot that was
    not admitted refuses it). Check [Vexa](#vexa). A bot that accepts the request
    and drops the tone because its audio is busy is not visible to quorum.

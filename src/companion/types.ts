@@ -1,3 +1,5 @@
+/** Companion adapter state, outbox contracts, and text segment validation. */
+
 import type { Config } from "../config.js";
 import { QuorumError } from "../errors.js";
 import type { Logger } from "../log.js";

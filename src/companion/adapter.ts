@@ -24,11 +24,7 @@ import {
   CALL_SPEAKER,
   ChunkGapError,
   COMPANION_CHANNELS,
-  COMPANION_SEGMENT_MAX_CHARS,
   DEFAULT_HOST_NAME,
-  isCompanionChannel,
-  isSpeechStatus,
-  parseTextSegment,
   type ChannelState,
   type ChunkResult,
   type CompanionAdapterOptions,
@@ -36,7 +32,6 @@ import {
   type CompanionOutbox,
   type Early,
   type Live,
-  type OutboxLine,
   type OutboxSpeech,
   type PendingSpeech,
   type SegmentTiming,
@@ -53,7 +48,7 @@ export {
   isCompanionChannel,
   isSpeechStatus,
   parseTextSegment,
-};
+} from "./types.js";
 export type {
   ChunkResult,
   CompanionAdapterOptions,
@@ -64,7 +59,7 @@ export type {
   SegmentTiming,
   SpeechStatus,
   TextSegmentInput,
-};
+} from "./types.js";
 
 /**
  * The `companion` platform: a desktop app on a person's own computer captures their meeting

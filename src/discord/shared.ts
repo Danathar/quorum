@@ -14,7 +14,7 @@ import type {
 
 /**
  * Units every Discord adapter module shares, split out of adapter.ts (#338): the per-meeting
- * state shape (`Live` and its queues), the slash-command metadata, the Discord protocol
+ * state shape (`Live` and its queues), slash-command registration and interaction handling, the Discord protocol
  * constants (permission bits, close codes, interaction flags, timing windows), and the small
  * helpers and error types the adapter, playback and listening code all use.
  */

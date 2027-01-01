@@ -1,3 +1,5 @@
+/** Map Vexa requests, statuses, and WebSocket frames to and from quorum contracts. */
+
 import { BLOCKED_MESSAGE, LOBBY_TIMEOUT_MESSAGE } from "../errors.js";
 import type { Logger } from "../log.js";
 import type { MeetingState, Registry } from "../meeting.js";
@@ -5,7 +7,7 @@ import type { Metrics } from "../metrics.js";
 import type { CreateBotRequest, VexaClient } from "./client.js";
 import type { VexaFrame, VexaStream } from "./stream.js";
 
-const MS_PER_S = 1000;
+export const MS_PER_S = 1000;
 
 /** Completion reasons that mean the platform refused a guest bot (contract state `blocked`). */
 const BLOCKED_REASONS = new Set(["platform_join_refused", "auth_session_missing"]);

@@ -22,13 +22,11 @@ import {
   frameSegments,
   LISTENING_TONE_TEXT,
   mapVexaStatus,
+  MS_PER_S,
   num,
   person,
   refusalMessage,
   str,
-  type FrameMeetingRef,
-  type JoinBotSpec,
-  type MappedState,
   type VexaAdapterOptions,
   type VexaLine,
   type VexaSegment,
@@ -42,15 +40,14 @@ export {
   LISTENING_TONE_TEXT,
   mapVexaStatus,
   str,
-};
-export type { FrameMeetingRef, JoinBotSpec, MappedState, VexaAdapterOptions };
+} from "./mapping.js";
+export type { FrameMeetingRef, JoinBotSpec, MappedState, VexaAdapterOptions } from "./mapping.js";
 
 /**
  * Google Meet, Teams and Zoom through Vexa. Joins with `POST /bots`, follows the meeting on the
  * gateway `/ws`, and normalizes Vexa frames into contract segments, chat and state events.
  */
 
-const MS_PER_S = 1000;
 const TERMINAL_VEXA = new Set(["completed", "failed"]);
 
 /** Delivery-record statuses Vexa answers for one chat send (meeting-api chat_delivery.py). */

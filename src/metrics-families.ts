@@ -1,3 +1,5 @@
+/** Prometheus metric families, label formatting, and event-loop lag sampling. */
+
 import { monitorEventLoopDelay } from "node:perf_hooks";
 
 /** Seconds; spans a cached local call to a transcription request that runs into its timeout. */

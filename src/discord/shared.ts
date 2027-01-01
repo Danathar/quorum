@@ -1,14 +1,20 @@
 import type { Config } from "../config.js";
 import type { Logger } from "../log.js";
-import type { Registry } from "../meeting.js";
+import { Meeting, transcriptEvictLogger, type Person, type Registry } from "../meeting.js";
 import type { Metrics } from "../metrics.js";
 import type { Transcriber } from "../transcribe.js";
 import type { TtsClient } from "../tts.js";
-import type { AudioPlayerLike, ChannelLike, DiscordRuntime, VoiceConnectionLike } from "./types.js";
+import type {
+  AudioPlayerLike,
+  ChannelLike,
+  DiscordRuntime,
+  InteractionLike,
+  VoiceConnectionLike,
+} from "./types.js";
 
 /**
  * Units every Discord adapter module shares, split out of adapter.ts (#338): the per-meeting
- * state shape (`Live` and its queues), the slash-command metadata, the Discord protocol
+ * state shape (`Live` and its queues), slash-command registration and interaction handling, the Discord protocol
  * constants (permission bits, close codes, interaction flags, timing windows), and the small
  * helpers and error types the adapter, playback and listening code all use.
  */
@@ -156,4 +162,111 @@ export interface DiscordAdapterOptions {
   tts?: TtsClient | undefined;
   metrics?: Metrics | undefined;
   now?: () => number;
+}
+
+export interface CommandContext {
+  commandName: string;
+  registry: Registry;
+  config: Config;
+  log: Logger;
+  requestTimers: Map<string, ReturnType<typeof setTimeout>>;
+  leaveWith: (meeting: Meeting, reason: string) => void;
+}
+
+/** Handles `/<command> join` and `/<command> leave` slash-command interactions. */
+export async function handleCommandInteraction(
+  ctx: CommandContext,
+  i: InteractionLike,
+): Promise<void> {
+  if (!i.isChatInputCommand() || i.commandName !== ctx.commandName) {
+    return;
+  }
+  const sub = i.options.getSubcommand();
+  const guildId = i.guildId;
+  if (!guildId) {
+    await i.reply({ content: `Use /${ctx.commandName} in a server.`, flags: EPHEMERAL });
+    return;
+  }
+  if (sub === "join") {
+    await requestJoin(ctx, i, guildId);
+  } else if (sub === "leave") {
+    await commandLeave(ctx, i, guildId);
+  }
+}
+
+async function requestJoin(
+  ctx: CommandContext,
+  i: InteractionLike,
+  guildId: string,
+): Promise<void> {
+  const channelId = i.member?.voice?.channelId ?? null;
+  if (!channelId) {
+    await i.reply({
+      content: `Join a voice channel first, then run /${ctx.commandName} join.`,
+      flags: EPHEMERAL,
+    });
+    return;
+  }
+  const existing = ctx.registry.findActive(
+    (m) => m.platform === "discord" && m.guildId === guildId && m.channelId === channelId,
+  );
+  if (existing) {
+    const what =
+      existing.state === "requested" ? "is already waiting for approval" : "is already here";
+    await i.reply({ content: `${capitalized(ctx.commandName)} ${what}.`, flags: EPHEMERAL });
+    return;
+  }
+  const meeting: Meeting = new Meeting({
+    platform: "discord",
+    bufferSize: ctx.config.transcriptBuffer,
+    log: ctx.log,
+    // The service reuses this exact meeting once the request is approved, so its overflow must
+    // log like any other meeting's (#259): the shared logger keeps the line identical.
+    onEvict: transcriptEvictLogger(ctx.log, () => meeting.id, ctx.config.transcriptBuffer),
+  });
+  meeting.guildId = guildId;
+  meeting.channelId = channelId;
+  const requestedBy: Person = {
+    id: i.user.id,
+    name: nameOf(i.member ?? undefined, i.user.id) || i.user.username,
+  };
+  ctx.registry.add(meeting);
+  meeting.setState("requested", undefined, {
+    platform: "discord",
+    guild_id: guildId,
+    channel_id: channelId,
+    requested_by: requestedBy,
+  });
+  const ttl = ctx.config.discordRequestTtlS * MS_PER_S;
+  const timer = setTimeout(() => {
+    ctx.requestTimers.delete(meeting.id);
+    if (meeting.state === "requested") meeting.setState("ended", "request_expired");
+  }, ttl);
+  timer.unref();
+  ctx.requestTimers.set(meeting.id, timer);
+  await i.reply({
+    content: `Asked ${ctx.commandName} to join this voice channel. It joins once approved.`,
+    flags: EPHEMERAL,
+  });
+}
+
+async function commandLeave(
+  ctx: CommandContext,
+  i: InteractionLike,
+  guildId: string,
+): Promise<void> {
+  const channelId = i.member?.voice?.channelId ?? null;
+  const inGuild = (m: Meeting): boolean => m.platform === "discord" && m.guildId === guildId;
+  const meeting =
+    ctx.registry.findActive((m) => inGuild(m) && m.channelId === channelId) ??
+    ctx.registry.findActive(inGuild);
+  if (!meeting) {
+    await i.reply({
+      content: `${capitalized(ctx.commandName)} is not in a voice channel here.`,
+      flags: EPHEMERAL,
+    });
+    return;
+  }
+  ctx.leaveWith(meeting, "leave_command");
+  await i.reply({ content: `${capitalized(ctx.commandName)} left the voice channel.` });
 }

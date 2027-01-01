@@ -26,12 +26,8 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const LIMIT = 800;
 const BASELINE = ".file-size-ratchet.txt";
 
-// Warning-only for one release (#419): violations print as warnings and exit 0 until this flag
-// is flipped to true after the v0.9.0 release ships, so branches in flight when the gate landed
-// are not broken retroactively. FILE_SIZE_RATCHET_ENFORCE=1 enforces early — the test suite
-// uses it to pin the failing mode, and it lets the failing mode be trialled before the flip.
-const ENFORCE = false;
-const enforce = ENFORCE || process.env.FILE_SIZE_RATCHET_ENFORCE === "1";
+// Only an explicit 0 opts into warning mode.
+const enforce = process.env.FILE_SIZE_RATCHET_ENFORCE !== "0";
 
 if (process.argv.length > 3) {
   console.error("usage: node scripts/check-file-size-ratchet.mjs [root]");
@@ -142,7 +138,7 @@ if (violations.length) {
   for (const violation of violations) console.error(`${label}: ${violation}`);
   console.error(
     `file-size ratchet: ${violations.length} violation(s)` +
-      (enforce ? "" : " — warning-only until enforcement is switched on (#419)"),
+      (enforce ? "" : " — warning-only (FILE_SIZE_RATCHET_ENFORCE=0)"),
   );
   process.exit(enforce ? 1 : 0);
 }

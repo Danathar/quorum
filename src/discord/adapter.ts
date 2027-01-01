@@ -1,6 +1,6 @@
 import type { ChatOutcome, JoinArgs, PlatformAdapter, SayOptions, SayOutcome } from "../adapter.js";
 import { QuorumError } from "../errors.js";
-import { Meeting, type Person, transcriptEvictLogger } from "../meeting.js";
+import { Meeting } from "../meeting.js";
 import { waitUpTo } from "../sleep.js";
 import { renderListeningTone } from "../tone.js";
 import {
@@ -22,14 +22,12 @@ import {
 import { loadRnnoise, type DenoiseFactory } from "./noise.js";
 import { SpeechSynth } from "./speech.js";
 import {
-  capitalized,
   discordCommand,
   DisallowedIntentsError,
   DISALLOWED_INTENTS_CLOSE,
-  EPHEMERAL,
+  handleCommandInteraction,
   isDisallowedIntents,
   MS_PER_S,
-  nameOf,
   PERMISSION_ADMINISTRATOR,
   RECONNECT_GRACE_MS,
   SPEAK_PERMISSION,
@@ -829,92 +827,16 @@ export class DiscordAdapter implements PlatformAdapter {
   }
 
   private async onInteraction(i: InteractionLike): Promise<void> {
-    if (!i.isChatInputCommand() || i.commandName !== this.command.name) {
-      return;
-    }
-    const sub = i.options.getSubcommand();
-    const guildId = i.guildId;
-    if (!guildId) {
-      await i.reply({ content: `Use /${this.command.name} in a server.`, flags: EPHEMERAL });
-      return;
-    }
-    if (sub === "join") {
-      await this.requestJoin(i, guildId);
-    } else if (sub === "leave") {
-      await this.commandLeave(i, guildId);
-    }
-  }
-
-  private async requestJoin(i: InteractionLike, guildId: string): Promise<void> {
-    const channelId = i.member?.voice?.channelId ?? null;
-    if (!channelId) {
-      await i.reply({
-        content: `Join a voice channel first, then run /${this.command.name} join.`,
-        flags: EPHEMERAL,
-      });
-      return;
-    }
-    const existing = this.opts.registry.findActive(
-      (m) => m.platform === "discord" && m.guildId === guildId && m.channelId === channelId,
+    await handleCommandInteraction(
+      {
+        commandName: this.command.name,
+        registry: this.opts.registry,
+        config: this.opts.config,
+        log: this.opts.log,
+        requestTimers: this.requestTimers,
+        leaveWith: (meeting, reason) => this.leaveWith(meeting, reason),
+      },
+      i,
     );
-    if (existing) {
-      const what =
-        existing.state === "requested" ? "is already waiting for approval" : "is already here";
-      await i.reply({ content: `${capitalized(this.command.name)} ${what}.`, flags: EPHEMERAL });
-      return;
-    }
-    const meeting: Meeting = new Meeting({
-      platform: "discord",
-      bufferSize: this.opts.config.transcriptBuffer,
-      log: this.opts.log,
-      // The service reuses this exact meeting once the request is approved, so its overflow must
-      // log like any other meeting's (#259): the shared logger keeps the line identical.
-      onEvict: transcriptEvictLogger(
-        this.opts.log,
-        () => meeting.id,
-        this.opts.config.transcriptBuffer,
-      ),
-    });
-    meeting.guildId = guildId;
-    meeting.channelId = channelId;
-    const requestedBy: Person = {
-      id: i.user.id,
-      name: nameOf(i.member ?? undefined, i.user.id) || i.user.username,
-    };
-    this.opts.registry.add(meeting);
-    meeting.setState("requested", undefined, {
-      platform: "discord",
-      guild_id: guildId,
-      channel_id: channelId,
-      requested_by: requestedBy,
-    });
-    const ttl = this.opts.config.discordRequestTtlS * MS_PER_S;
-    const timer = setTimeout(() => {
-      this.requestTimers.delete(meeting.id);
-      if (meeting.state === "requested") meeting.setState("ended", "request_expired");
-    }, ttl);
-    timer.unref();
-    this.requestTimers.set(meeting.id, timer);
-    await i.reply({
-      content: `Asked ${this.command.name} to join this voice channel. It joins once approved.`,
-      flags: EPHEMERAL,
-    });
-  }
-
-  private async commandLeave(i: InteractionLike, guildId: string): Promise<void> {
-    const channelId = i.member?.voice?.channelId ?? null;
-    const inGuild = (m: Meeting): boolean => m.platform === "discord" && m.guildId === guildId;
-    const meeting =
-      this.opts.registry.findActive((m) => inGuild(m) && m.channelId === channelId) ??
-      this.opts.registry.findActive(inGuild);
-    if (!meeting) {
-      await i.reply({
-        content: `${capitalized(this.command.name)} is not in a voice channel here.`,
-        flags: EPHEMERAL,
-      });
-      return;
-    }
-    this.leaveWith(meeting, "leave_command");
-    await i.reply({ content: `${capitalized(this.command.name)} left the voice channel.` });
   }
 }

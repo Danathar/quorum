@@ -26,12 +26,14 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const LIMIT = 800;
 const BASELINE = ".file-size-ratchet.txt";
 
-// Warning-only for one release (#419): violations print as warnings and exit 0 until this flag
-// is flipped to true after the v0.9.0 release ships, so branches in flight when the gate landed
-// are not broken retroactively. FILE_SIZE_RATCHET_ENFORCE=1 enforces early — the test suite
-// uses it to pin the failing mode, and it lets the failing mode be trialled before the flip.
-const ENFORCE = false;
-const enforce = ENFORCE || process.env.FILE_SIZE_RATCHET_ENFORCE === "1";
+// Enforced by default (#556): violations fail `npm run lint` with exit 1.
+// FILE_SIZE_RATCHET_ENFORCE=0 temporarily disables enforcement (used by the test suite to
+// exercise warning-only mode); FILE_SIZE_RATCHET_ENFORCE=1 forces enforcement.
+const ENFORCE = true;
+const enforce =
+  process.env.FILE_SIZE_RATCHET_ENFORCE === undefined
+    ? ENFORCE
+    : process.env.FILE_SIZE_RATCHET_ENFORCE === "1";
 
 if (process.argv.length > 3) {
   console.error("usage: node scripts/check-file-size-ratchet.mjs [root]");

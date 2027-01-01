@@ -135,6 +135,23 @@ describe("scripts/check-file-size-ratchet.mjs", () => {
     expect(outcome.stderr).toContain("no readable src/ directory");
   });
 
+  it("enforces by default when FILE_SIZE_RATCHET_ENFORCE is unset (#556)", async () => {
+    const root = fixture({ "src/new.ts": 801 }, "");
+    const env = { ...process.env };
+    delete env.FILE_SIZE_RATCHET_ENFORCE;
+    let code = 0;
+    let stderr = "";
+    try {
+      await run(process.execPath, [SCRIPT, root], { env });
+    } catch (error) {
+      const failure = error as { code?: number; stderr?: string };
+      code = failure.code ?? -1;
+      stderr = failure.stderr ?? "";
+    }
+    expect(code).toBe(1);
+    expect(stderr).toContain("over the 800-line limit");
+  });
+
   it("exits 0 on the repository's own tree (the committed baseline is well-formed)", async () => {
     // Warning-period semantics: growth would still exit 0 here, by design. Once enforcement is
     // flipped on this becomes the guard that the adapters stay at or under their baselines.
